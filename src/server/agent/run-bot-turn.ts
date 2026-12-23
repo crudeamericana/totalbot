@@ -1,3 +1,4 @@
+import { computerTools } from "~/server/computer/agent-tools";
 import "server-only";
 import { withMemory } from "@bettermemory/core/ai-sdk";
 import {
@@ -127,6 +128,15 @@ export const runBotTurn = async (
       }),
     });
     const deliveryFailures: string[] = [];
+    // Only a direct owner chat can prepare a file job. Triggers and routines do not
+    // receive the computer tools. The approval endpoint, not the model, authorizes effects.
+    const computer =
+      input.source.kind === "chat"
+        ? await db.totalbotComputer.findUnique({
+            where: { ownerId: bot.ownerId },
+            select: { disabled: true, deviceExpires: true },
+          })
+        : null;
     const tools = buildTools({
       composio: await agentDeps.composioTools(bot.ownerId),
       // The app's update_soul replaces OpenClaw's: it writes SOUL.md for either preset and sets the name and look too.
@@ -134,6 +144,12 @@ export const runBotTurn = async (
         Object.entries(memory.tools).filter(([name]) => name !== "update_soul"),
       ),
       bot: {
+        ...(computer &&
+        !computer.disabled &&
+        computer.deviceExpires &&
+        computer.deviceExpires > new Date()
+          ? computerTools(db, bot, run.id)
+          : {}),
         update_soul: updateSoulTool({
           db,
           files: await createMemoryFiles(db),

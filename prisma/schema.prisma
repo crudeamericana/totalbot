@@ -78,6 +78,7 @@ model Bot {
   routines             Routine[]
   triggerSubscriptions TriggerSubscription[]
   runs                 Run[]
+  computerJobs TotalbotJob[]
 
   @@unique([ownerId, nameKey])
 }
@@ -226,6 +227,7 @@ model User {
   channelLinks     ChannelLink[]
   linkCodes        LinkCode[]
   customMcpServers CustomMcpServer[]
+  computer TotalbotComputer?
 
   @@unique([email])
   @@map("user")
@@ -324,3 +326,45 @@ model BettermemoryIndexEntry {
 }
 
 // bettermemory:end
+
+model TotalbotComputer {
+  ownerId String @id
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  enrollmentHash String? @unique
+  enrollmentExpires DateTime?
+  deviceHash String? @unique
+  deviceExpires DateTime?
+  heartbeat DateTime?
+  disabled Boolean @default(false)
+  jobs TotalbotJob[]
+}
+
+model TotalbotJob {
+  id String @id
+  ownerId String
+  computer TotalbotComputer @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade)
+  botId String
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+  idem String
+  payload Json
+  payloadHash String
+  state String
+  leaseHash String?
+  leaseExpires DateTime?
+  approvalExpires DateTime?
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  result Json?
+  events TotalbotJobEvent[]
+  @@unique([ownerId, idem])
+  @@index([ownerId, state, createdAt])
+}
+
+model TotalbotJobEvent {
+  id Int @id @default(autoincrement())
+  jobId String
+  job TotalbotJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  state String
+  at DateTime @default(now())
+  @@index([jobId, at])
+}

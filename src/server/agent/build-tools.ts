@@ -14,7 +14,9 @@ export type BotTools = Partial<
     | "subscribe_trigger"
     | "list_triggers"
     | "delete_trigger"
-    | "update_soul",
+    | "update_soul"
+    | "computer_create_job"
+    | "computer_get_job",
     Tool
   >
 >;
