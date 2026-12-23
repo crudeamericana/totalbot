@@ -1,0 +1,95 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error"
+  },
+  "jsPlugins": [
+    {
+      "name": "botstack",
+      "specifier": "./tools/lint/botstack/index.ts"
+    }
+  ],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "no-console": [
+      "error",
+      {
+        "allow": ["warn", "error"]
+      }
+    ],
+    "prefer-const": "error",
+    "max-lines": [
+      "warn",
+      {
+        "max": 300
+      }
+    ],
+    "botstack/no-type-assertion": "error",
+    "botstack/no-let": "error",
+    "botstack/no-process-env": "error",
+    "botstack/no-default-export": "error",
+    "botstack/kebab-case-files": "error",
+    "botstack/no-large-comments": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "botstack/no-lib-folder": "error",
+    "botstack/single-component-per-file": "error",
+    "botstack/max-functions-per-file": [
+      "warn",
+      {
+        "max": 6
+      }
+    ],
+    "botstack/errors-in-errors-file": "error",
+    "botstack/require-procedure-schema": "error",
+    "botstack/require-procedure-test": "error",
+    "botstack/thin-route-handler": "error",
+    "botstack/no-raw-fetch": "error",
+    "botstack/server-only-boundary": "error",
+    "botstack/no-module-internals": "error",
+    "botstack/no-dynamic-client-error-message": "error",
+    "botstack/error-requires-user-message": "error",
+    "botstack/motion-tokens": "error",
+    "botstack/no-hardcoded-colors": "error",
+    "no-restricted-imports": [
+      "warn",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": ["useEffect"],
+            "message": "Server data comes through tRPC hooks; do not fetch or sync state in useEffect. If an effect is truly needed, say why in a comment."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["tools/lint/botstack/index.ts"],
+      "rules": {
+        "botstack/no-default-export": "off"
+      }
+    },
+    {
+      "files": ["src/design-system/**"],
+      "rules": {
+        "botstack/single-component-per-file": "off",
+        "max-lines": "off",
+        "no-restricted-imports": "off"
+      }
+    }
+  ],
+  "ignorePatterns": [
+    ".next",
+    "node_modules",
+    "coverage",
+    "packages/open-bot-avatar"
+  ]
+}

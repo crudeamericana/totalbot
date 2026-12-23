@@ -1,0 +1,38 @@
+import type { PromptFn } from "../../answers/prompt-fn.ts";
+import type { Machine } from "../../clis/machine.ts";
+import { ensureVercelSignedIn } from "../../clis/vercel/ensure-vercel-signed-in.ts";
+import type { RunLog } from "../../output/run-log.ts";
+import { chooseVercelTeam } from "./_utils/choose-vercel-team.ts";
+import { listVercelTeams, readVercelTeam } from "./_utils/read-vercel-teams.ts";
+
+const knownPlans = ["hobby", "pro", "enterprise"] as const;
+
+export type VercelSession = {
+  teamId: string;
+  teamSlug: string;
+  plan: (typeof knownPlans)[number];
+};
+
+/** Makes sure the Vercel CLI is signed in, then picks the team: `VERCEL_TEAM_ID` wins, then the team this setup already saved, else the only team or the person's choice. */
+export async function vercelSignIn(input: {
+  machine: Machine;
+  prompt: PromptFn;
+  yes: boolean;
+  info: (message: string) => void;
+  log: Pick<RunLog, "write">;
+  savedTeamId?: string;
+}): Promise<VercelSession> {
+  await ensureVercelSignedIn(input);
+  const teamId = input.machine.env.VERCEL_TEAM_ID ?? input.savedTeamId ?? "";
+  const team =
+    teamId === ""
+      ? await chooseVercelTeam(await listVercelTeams(), input.prompt, input.yes)
+      : await readVercelTeam(teamId);
+  const reported = team.billing?.plan ?? undefined;
+  const plan = knownPlans.find((known) => known === reported);
+  if (plan === undefined)
+    input.log.write(
+      `Vercel reported the plan "${reported ?? "none"}" for ${team.slug}; treating it as hobby, the most restrictive.`,
+    );
+  return { teamId: team.id, teamSlug: team.slug, plan: plan ?? "hobby" };
+}

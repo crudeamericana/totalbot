@@ -1,0 +1,408 @@
+/* Imported once from src/styles/globals.css, to share the app's single
+   Tailwind build. `data-ds-theme` on <html>, or on any element for its
+   subtree, picks the theme; components never branch on it. */
+
+:root,
+[data-ds-theme="light"] {
+  /* Neutrals: a white page, pure greys with no hue, and steps far enough
+     apart that a hover fill is visible on every surface it can land on. */
+
+  /* Surfaces */
+  --ds-canvas: oklch(1 0 0); /* the page */
+  --ds-surface: oklch(1 0 0); /* cards, inputs, popups: edged by a line */
+  --ds-sunken: oklch(0.97 0 0); /* hover on white */
+  --ds-wash: oklch(0.94 0 0); /* hover fill, tertiary button */
+  --ds-wash-strong: oklch(0.905 0 0); /* pressed, selected, current item */
+  --ds-inverse: oklch(0.21 0.003 286);
+  --ds-scrim: oklch(0.2 0 0 / 0.32);
+  --ds-bubble-bot: oklch(0.975 0 0); /* a chat message from the bot */
+
+  /* Text */
+  --ds-ink: oklch(0.21 0.003 286);
+  --ds-ink-secondary: oklch(0.48 0 0);
+  --ds-ink-tertiary: oklch(0.56 0 0);
+  --ds-ink-disabled: oklch(0.74 0 0);
+  --ds-ink-inverse: oklch(0.985 0 0);
+
+  /* Lines */
+  --ds-line: oklch(0.925 0 0);
+  --ds-line-strong: oklch(0.865 0 0);
+
+  /* Action: the brand blue. Primary buttons, links, selection, focus. */
+  --ds-action: oklch(0.387 0.264 264.1);
+  --ds-action-hover: oklch(0.34 0.235 264.1);
+  --ds-action-pressed: oklch(0.3 0.21 264.1);
+  --ds-action-ink: oklch(0.387 0.264 264.1);
+  --ds-action-wash: oklch(0.962 0.022 264);
+  --ds-action-line: oklch(0.875 0.065 264);
+  --ds-on-action: oklch(1 0 0);
+  --ds-focus: oklch(0.52 0.24 264.1);
+
+  /* Status. `x` is the solid fill, `x-ink` is text-safe on surface and wash. */
+  --ds-positive: oklch(0.546 0.16 155.8);
+  --ds-positive-ink: oklch(0.45 0.13 155.8);
+  --ds-positive-wash: oklch(0.966 0.03 155.8);
+  --ds-positive-line: oklch(0.895 0.065 155.8);
+
+  --ds-caution: oklch(0.79 0.16 78);
+  --ds-caution-ink: oklch(0.48 0.115 65);
+  --ds-caution-wash: oklch(0.975 0.032 88);
+  --ds-caution-line: oklch(0.905 0.08 86);
+
+  --ds-critical: oklch(0.577 0.215 27.3);
+  --ds-critical-hover: oklch(0.52 0.2 27.3);
+  --ds-critical-ink: oklch(0.5 0.2 27.3);
+  --ds-critical-wash: oklch(0.968 0.017 22);
+  --ds-critical-line: oklch(0.915 0.045 22);
+
+  /* Categorical tones for badges and avatars. */
+  --ds-violet: oklch(0.56 0.21 295);
+  --ds-violet-ink: oklch(0.45 0.19 295);
+  --ds-violet-wash: oklch(0.967 0.02 295);
+  --ds-violet-line: oklch(0.9 0.05 295);
+
+  --ds-teal: oklch(0.62 0.11 195);
+  --ds-teal-ink: oklch(0.44 0.085 195);
+  --ds-teal-wash: oklch(0.967 0.022 195);
+  --ds-teal-line: oklch(0.895 0.05 195);
+
+  /* Shape */
+  --ds-radius-control: 6px;
+  /* A part nested inside a control (a segment, a thumb), and marks under
+     20px (a key): two less than the control, so corners stay
+     concentric and a small square does not turn into a circle. */
+  --ds-radius-inner: 4px;
+  --ds-radius-box: 6px;
+  --ds-radius-popup: 6px;
+  /* Chat bubbles and a bot's tile: rounder, to sit with the bots' soft shapes. */
+  --ds-radius-bubble: 12px;
+
+  /* Relief: makes a small flat chip (a badge) read as a raised object. A lit
+     top edge, a shaded bottom edge, a hairline of shadow and a sheen from the
+     top. No blur to speak of: it is an edge treatment, not elevation. */
+  --ds-shadow-relief:
+    inset 0 1px 0 oklch(1 0 0 / 0.5), inset 0 -1px 0 oklch(0 0 0 / 0.03),
+    0 1px 1px oklch(0 0 0 / 0.04);
+  --ds-sheen: linear-gradient(
+    to bottom,
+    oklch(1 0 0 / 0.35),
+    oklch(1 0 0 / 0) 70%
+  );
+
+  /* Elevation */
+  --ds-shadow-low: 0 1px 2px 0 oklch(0 0 0 / 0.05);
+  --ds-shadow-medium:
+    0 6px 16px -4px oklch(0 0 0 / 0.1), 0 2px 4px -2px oklch(0 0 0 / 0.06);
+  --ds-shadow-high:
+    0 24px 48px -12px oklch(0 0 0 / 0.2), 0 6px 14px -6px oklch(0 0 0 / 0.1);
+}
+
+[data-ds-theme="dark"] {
+  /* The same structure in the dark: faintly warm greys, each surface a
+     clear step above the one below, and solid lines. */
+  --ds-canvas: oklch(0.175 0 0);
+  --ds-sunken: oklch(0.19 0 0);
+  --ds-surface: oklch(0.215 0 0);
+  --ds-wash: oklch(0.255 0 0);
+  --ds-wash-strong: oklch(0.3 0 0);
+  /* Tooltips stay dark in dark mode: a white tooltip on a dark page glares. */
+  --ds-inverse: oklch(0.345 0.004 70);
+  --ds-scrim: oklch(0 0 0 / 0.55);
+  --ds-bubble-bot: oklch(0.225 0 0);
+
+  /* Off-white, not white: full white on near-black vibrates. */
+  --ds-ink: oklch(0.94 0.003 80);
+  --ds-ink-secondary: oklch(0.73 0.004 80);
+  --ds-ink-tertiary: oklch(0.62 0.004 80);
+  --ds-ink-disabled: oklch(0.47 0.004 80);
+  --ds-ink-inverse: oklch(0.96 0.003 80);
+
+  /* Solid, so a line looks the same on every surface it crosses. */
+  --ds-line: oklch(0.255 0 0);
+  --ds-line-strong: oklch(0.34 0 0);
+
+  /* The light theme's blue is too dark and too saturated to sit on grey:
+     lifted and eased off so it reads as the same blue without glowing. */
+  --ds-action: oklch(0.55 0.21 264);
+  --ds-action-hover: oklch(0.6 0.2 264);
+  --ds-action-pressed: oklch(0.5 0.2 264);
+  --ds-action-ink: oklch(0.76 0.13 264);
+  --ds-action-wash: oklch(0.27 0.06 264);
+  --ds-action-line: oklch(0.38 0.1 264);
+  --ds-on-action: oklch(1 0 0);
+  --ds-focus: oklch(0.72 0.16 264);
+
+  /* Status and categorical: opaque dark tints for wash and line (alpha
+     washes go muddy when stacked), bright but not neon for ink and solid. */
+  --ds-positive: oklch(0.68 0.16 155);
+  --ds-positive-ink: oklch(0.8 0.15 155);
+  --ds-positive-wash: oklch(0.26 0.045 155);
+  --ds-positive-line: oklch(0.36 0.07 155);
+
+  --ds-caution: oklch(0.8 0.15 80);
+  --ds-caution-ink: oklch(0.84 0.13 85);
+  --ds-caution-wash: oklch(0.27 0.045 80);
+  --ds-caution-line: oklch(0.38 0.07 80);
+
+  --ds-critical: oklch(0.6 0.2 25);
+  --ds-critical-hover: oklch(0.65 0.19 25);
+  --ds-critical-ink: oklch(0.76 0.15 22);
+  --ds-critical-wash: oklch(0.26 0.055 22);
+  --ds-critical-line: oklch(0.38 0.1 22);
+
+  --ds-violet: oklch(0.65 0.18 295);
+  --ds-violet-ink: oklch(0.8 0.12 295);
+  --ds-violet-wash: oklch(0.27 0.06 295);
+  --ds-violet-line: oklch(0.38 0.1 295);
+
+  --ds-teal: oklch(0.7 0.1 195);
+  --ds-teal-ink: oklch(0.82 0.09 195);
+  --ds-teal-wash: oklch(0.27 0.04 195);
+  --ds-teal-line: oklch(0.38 0.06 195);
+
+  --ds-shadow-relief:
+    inset 0 1px 0 oklch(1 0 0 / 0.055), inset 0 -1px 0 oklch(0 0 0 / 0.18),
+    0 1px 1px oklch(0 0 0 / 0.28);
+  --ds-sheen: linear-gradient(
+    to bottom,
+    oklch(1 0 0 / 0.04),
+    oklch(1 0 0 / 0) 70%
+  );
+
+  --ds-shadow-low: 0 1px 2px 0 oklch(0 0 0 / 0.4);
+  --ds-shadow-medium:
+    0 8px 20px -4px oklch(0 0 0 / 0.5), 0 2px 6px -2px oklch(0 0 0 / 0.4);
+  --ds-shadow-high:
+    0 28px 56px -12px oklch(0 0 0 / 0.7), 0 8px 16px -6px oklch(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --color-canvas: var(--ds-canvas);
+  --color-surface: var(--ds-surface);
+  --color-sunken: var(--ds-sunken);
+  --color-wash: var(--ds-wash);
+  --color-wash-strong: var(--ds-wash-strong);
+  --color-inverse: var(--ds-inverse);
+  --color-scrim: var(--ds-scrim);
+  --color-bubble-bot: var(--ds-bubble-bot);
+
+  --color-ink: var(--ds-ink);
+  --color-ink-secondary: var(--ds-ink-secondary);
+  --color-ink-tertiary: var(--ds-ink-tertiary);
+  --color-ink-disabled: var(--ds-ink-disabled);
+  --color-ink-inverse: var(--ds-ink-inverse);
+
+  --color-line: var(--ds-line);
+  --color-line-strong: var(--ds-line-strong);
+
+  --color-action: var(--ds-action);
+  --color-action-hover: var(--ds-action-hover);
+  --color-action-pressed: var(--ds-action-pressed);
+  --color-action-ink: var(--ds-action-ink);
+  --color-action-wash: var(--ds-action-wash);
+  --color-action-line: var(--ds-action-line);
+  --color-on-action: var(--ds-on-action);
+  --color-focus: var(--ds-focus);
+
+  --color-positive: var(--ds-positive);
+  --color-positive-ink: var(--ds-positive-ink);
+  --color-positive-wash: var(--ds-positive-wash);
+  --color-positive-line: var(--ds-positive-line);
+
+  --color-caution: var(--ds-caution);
+  --color-caution-ink: var(--ds-caution-ink);
+  --color-caution-wash: var(--ds-caution-wash);
+  --color-caution-line: var(--ds-caution-line);
+
+  --color-critical: var(--ds-critical);
+  --color-critical-hover: var(--ds-critical-hover);
+  --color-critical-ink: var(--ds-critical-ink);
+  --color-critical-wash: var(--ds-critical-wash);
+  --color-critical-line: var(--ds-critical-line);
+
+  --color-violet: var(--ds-violet);
+  --color-violet-ink: var(--ds-violet-ink);
+  --color-violet-wash: var(--ds-violet-wash);
+  --color-violet-line: var(--ds-violet-line);
+
+  --color-teal: var(--ds-teal);
+  --color-teal-ink: var(--ds-teal-ink);
+  --color-teal-wash: var(--ds-teal-wash);
+  --color-teal-line: var(--ds-teal-line);
+
+  --radius-control: var(--ds-radius-control);
+  --radius-inner: var(--ds-radius-inner);
+  --radius-box: var(--ds-radius-box);
+  --radius-popup: var(--ds-radius-popup);
+  --radius-bubble: var(--ds-radius-bubble);
+
+  --shadow-relief: var(--ds-shadow-relief);
+  --shadow-low: var(--ds-shadow-low);
+  --shadow-medium: var(--ds-shadow-medium);
+  --shadow-high: var(--ds-shadow-high);
+}
+
+@theme {
+  /* How wide a screen's content column may grow (`max-w-page`, …). `page` for
+     lists and dashboards, `page-detail` for one item, `page-narrow` for
+     settings and forms. */
+  --container-page: 960px;
+  --container-page-detail: 880px;
+  --container-page-narrow: 720px;
+
+  /* Type. Each token sets size, line height, tracking and weight together;
+     add `font-medium` / `font-semibold` only to deviate. */
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.625rem;
+  --text-title--letter-spacing: -0.014em;
+  --text-title--font-weight: 600;
+
+  --text-heading: 1rem;
+  --text-heading--line-height: 1.375rem;
+  --text-heading--letter-spacing: -0.008em;
+  --text-heading--font-weight: 600;
+
+  --text-body-lg: 0.9375rem;
+  --text-body-lg--line-height: 1.5rem;
+  --text-body-lg--letter-spacing: -0.003em;
+  --text-body-lg--font-weight: 400;
+
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-body--letter-spacing: 0em;
+  --text-body--font-weight: 400;
+
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-label--letter-spacing: 0em;
+  --text-label--font-weight: 500;
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--letter-spacing: 0.002em;
+  --text-caption--font-weight: 400;
+
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 0.875rem;
+  --text-micro--letter-spacing: 0.01em;
+  --text-micro--font-weight: 500;
+
+  --text-code: 0.8125rem;
+  --text-code--line-height: 1.25rem;
+  --text-code--letter-spacing: 0em;
+  --text-code--font-weight: 400;
+
+  /* Motion */
+  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
+  --ease-soft: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --animate-ds-spin: ds-spin 700ms linear infinite;
+  --animate-ds-shimmer: ds-shimmer 1.6s linear infinite;
+
+  @keyframes ds-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes ds-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+/* The label over a section, a group of nav items or a table column: small,
+   medium, sentence case, in the UI typeface. Pair with `text-ink-tertiary`.
+   Mono is for data only (code, IDs, keys), never for labels. */
+@utility type-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Keyboard focus for anything clickable. The outline is always present and
+   only takes colour on :focus-visible, so it never shifts layout. */
+@utility focus-ring {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  &:focus-visible {
+    outline-color: var(--ds-focus);
+  }
+}
+
+/* Focus for text fields and field-like triggers: the border takes the action
+   colour and a 1px inner ring thickens it, with no offset gap. */
+@utility focus-field {
+  outline: none;
+  &:focus-visible,
+  &:focus-within:has(:focus-visible),
+  &[data-focused],
+  &[data-popup-open] {
+    border-color: var(--ds-focus);
+    box-shadow: inset 0 0 0 1px var(--ds-focus);
+  }
+}
+
+/* For swapping an asset by theme, such as a logo with a light and a dark
+   drawing. Not for colour: colours come from tokens and never branch. */
+@custom-variant theme-dark (:where([data-ds-theme="dark"]) &);
+
+/* The root layout marks <body> with [data-ds-root]. While it is mounted the
+   document itself (overscroll, native controls, scrollbars) follows the
+   design system's theme. */
+html:has([data-ds-root]) {
+  color-scheme: light;
+  background-color: var(--ds-canvas);
+  /* No rubber-band past the ends of the page: it is an app, not a document. */
+  overscroll-behavior: none;
+}
+html[data-ds-theme="dark"]:has([data-ds-root]) {
+  color-scheme: dark;
+}
+/* Re-themed subtrees carry their own text colour and control scheme. */
+[data-ds-root] [data-ds-theme="light"] {
+  color-scheme: light;
+  color: var(--ds-ink);
+}
+[data-ds-root] [data-ds-theme="dark"] {
+  color-scheme: dark;
+  color: var(--ds-ink);
+}
+html:has([data-ds-root]) body {
+  background-color: var(--ds-canvas);
+  color: var(--ds-ink);
+  overscroll-behavior: none;
+}
+
+[data-ds-root] {
+  isolation: isolate;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--ds-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "ss01", "cv11";
+}
+
+html:has([data-ds-root]) ::selection {
+  background-color: color-mix(in oklch, var(--ds-action) 22%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-ds-root]) *,
+  html:has([data-ds-root]) *::before,
+  html:has([data-ds-root]) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

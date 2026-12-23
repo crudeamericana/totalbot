@@ -1,0 +1,12 @@
+{
+  "id": "telegram",
+  "kind": "channels",
+  "packages": [],
+  "env": [
+    {
+      "name": "PHOTON_TELEGRAM_BOT_USERNAME",
+      "example": "my_bot",
+      "description": "Username of the Telegram bot Photon runs for this app, without the @."
+    }
+  ]
+}

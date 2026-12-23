@@ -1,0 +1,16 @@
+/* UI SDK adds a little behavior CSS in this layer; declared first so ours wins. */
+@layer ui-sdk;
+@import "tailwindcss";
+@import "../design-system/styles/tokens.css";
+@import "./status-shimmer.css";
+/* The word fade-in Streamdown applies to streaming replies (keyframes only, no colors). */
+@import "streamdown/styles.css";
+
+@theme {
+  --font-sans:
+    var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono:
+    var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, "Liberation Mono", "Courier New", monospace;
+}

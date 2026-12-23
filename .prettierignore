@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+prisma/migrations/
+src/generated/
+.next/
+**/src/modules/*/index.template.ts
+packages/open-bot-avatar/
+dist/

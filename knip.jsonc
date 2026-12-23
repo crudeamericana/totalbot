@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // @module cli
+  // The prune tests' fixture app is data copied by path, never imported.
+  "ignore": ["**/__fixtures__/**"],
+  // @end cli
+  // A third-party library kept as source; its own build checks it.
+  "ignoreWorkspaces": ["packages/open-bot-avatar"],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/server/better-auth/client.ts",
+        "src/modules/channels/index.ts",
+        "src/modules/*/index.template.ts",
+      ],
+    },
+  },
+}

@@ -1,0 +1,23 @@
+{
+  "schedules": {
+    "routines-tick": {
+      "schedule": "*/15 * * * *",
+      "function": "api/routines/tick"
+    }
+  },
+  "functions": {
+    "src/app/api/routines/tick/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/queues/routines/route.ts": {
+      "experimentalTriggers": [
+        { "type": "queue/v2beta", "topic": "routine-runs" }
+      ]
+    },
+    "src/app/api/queues/triggers/route.ts": {
+      "experimentalTriggers": [
+        { "type": "queue/v2beta", "topic": "trigger-events" }
+      ]
+    }
+  }
+}

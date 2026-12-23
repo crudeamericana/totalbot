@@ -1,0 +1,326 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BotPalette {
+  brown
+  red
+  orange
+  amber
+  green
+  teal
+  blue
+  violet
+  pink
+  gray
+  cream
+}
+
+enum BotShape {
+  ghost
+  witch_hat
+  cloud
+  star
+  bull
+  bunny
+  cat
+  book
+  rocket
+}
+
+enum ChannelId {
+  telegram
+  imessage
+  slack
+}
+
+// `delegation` is unused: it stays only because removing an enum value takes a migration.
+enum RunSource {
+  chat
+  routine
+  trigger
+  delegation
+}
+
+enum RunStatus {
+  running
+  succeeded
+  failed
+}
+
+// The Composio SDK's own mode names, so values pass through unchanged.
+enum McpAuthScheme {
+  NO_AUTH
+  API_KEY
+  DCR_OAUTH
+}
+
+model Bot {
+  id        String     @id @default(cuid())
+  ownerId   String
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  // Lowercased name: "Chef" and "chef" would make @chef routing ambiguous.
+  nameKey   String
+  palette   BotPalette
+  shape     BotShape
+  // The partial unique index bot_one_main_per_owner allows at most one; bots.create and bots.remove keep exactly one.
+  isMain    Boolean    @default(false)
+  createdAt DateTime   @default(now())
+
+  thread               Thread?
+  spokenMessages       Message[]
+  routines             Routine[]
+  triggerSubscriptions TriggerSubscription[]
+  runs                 Run[]
+
+  @@unique([ownerId, nameKey])
+}
+
+model ChannelLink {
+  id         String    @id @default(cuid())
+  ownerId    String
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  channel    ChannelId
+  // Telegram chat id, phone number or Slack user id.
+  externalId String
+  // Per-channel connection details, shaped by channelLinkDetails.
+  details    Json?
+  linkedAt   DateTime  @default(now())
+
+  @@unique([channel, externalId])
+  @@index([ownerId])
+}
+
+model LinkCode {
+  code      String    @id
+  ownerId   String
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  channel   ChannelId
+  expiresAt DateTime
+}
+
+model Thread {
+  id       String    @id @default(cuid())
+  // One continuous conversation per bot, shared by web and every channel.
+  botId    String    @unique
+  bot      Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  messages Message[]
+  // When the owner last had this chat open in the web app; a bot message after it is unread.
+  readAt   DateTime  @default(now())
+}
+
+model Message {
+  // The AI SDK UIMessage id.
+  id        String     @id
+  threadId  String
+  thread    Thread     @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  // The speaker; differs from Thread.botId for an @name reply.
+  botId     String?
+  bot       Bot?       @relation(fields: [botId], references: [id], onDelete: SetNull)
+  // Null means web.
+  channel   ChannelId?
+  role      String
+  // AI SDK UIMessage parts, validated with Zod on read.
+  parts     Json
+  // AI SDK UIMessage metadata; `{ failureNote: true }` marks a reply ending in a failure or stop note.
+  metadata  Json?
+  createdAt DateTime   @default(now())
+
+  @@index([threadId, createdAt])
+}
+
+model Routine {
+  id             String      @id @default(cuid())
+  botId          String
+  bot            Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
+  name           String
+  cron           String
+  // IANA time zone.
+  timezone       String
+  prompt         String
+  enabled        Boolean     @default(true)
+  // The next due instant; the tick claims routines by it. Null while disabled.
+  nextRunAt      DateTime?
+  // Free-text format of the final message; null means the run delivers nothing.
+  outputFormat   String?
+  // Where the final message goes; empty means nowhere.
+  outputChannels ChannelId[] @default([])
+  createdAt      DateTime    @default(now())
+
+  @@index([botId])
+  @@index([enabled, nextRunAt])
+}
+
+model TriggerSubscription {
+  id                String      @id @default(cuid())
+  botId             String
+  bot               Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
+  composioTriggerId String      @unique
+  triggerSlug       String
+  toolkitSlug       String
+  name              String
+  instructions      String?
+  outputFormat      String?
+  outputChannels    ChannelId[] @default([])
+  enabled           Boolean     @default(true)
+  createdAt         DateTime    @default(now())
+
+  @@index([botId])
+}
+
+model Run {
+  id         String    @id @default(cuid())
+  botId      String
+  bot        Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  source     RunSource
+  // Routine id or trigger subscription id.
+  sourceId   String?
+  status     RunStatus
+  toolCalls  Int       @default(0)
+  // A human summary, never raw provider errors.
+  error      String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([botId, startedAt])
+}
+
+model CustomMcpServer {
+  id                 String        @id @default(cuid())
+  // The Composio user_id, so the server is private to its owner.
+  ownerId            String
+  owner              User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  // Generated by Composio (CUSTOM_<NAME>_<5 random chars>), not chosen.
+  toolkitSlug        String        @unique
+  name               String
+  url                String
+  authScheme         McpAuthScheme
+  // DCR_OAUTH only.
+  discoveryUrl       String?
+  // Shows connection status; no secret is stored locally.
+  connectedAccountId String?
+
+  @@index([ownerId])
+}
+
+// Better Auth models, generated by `npx auth@1.7.30 generate` (no plugins).
+
+model User {
+  id               String            @id
+  name             String
+  email            String
+  emailVerified    Boolean           @default(false)
+  image            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  sessions         Session[]
+  accounts         Account[]
+  // Botstack's back-relations; keep them when regenerating with `npx auth generate`.
+  bots             Bot[]
+  channelLinks     ChannelLink[]
+  linkCodes        LinkCode[]
+  customMcpServers CustomMcpServer[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// bettermemory:start. Generated by `bettermemory generate`; regenerate rather than edit.
+
+model BettermemoryFile {
+  path String @id
+  text String
+  etag String
+
+  @@index([text], type: Hash, map: "bettermemory_files_text")
+  @@map("bettermemory_files")
+}
+
+model BettermemoryMessage {
+  position  BigInt  @id @default(autoincrement())
+  owner     String
+  sessionId String  @map("session_id")
+  id        String
+  role      String
+  text      String
+  at        String?
+
+  @@unique([owner, sessionId, id])
+  @@index([text], type: Hash, map: "bettermemory_messages_text")
+  @@map("bettermemory_messages")
+}
+
+model BettermemoryIndexEntry {
+  collection      String
+  id              String
+  keys            Json
+  terms           Unsupported("tsvector")?
+  trigrams        String[]
+  vector          Float[]
+  messagePosition BigInt?                  @map("message_position")
+  filePath        String?                  @map("file_path")
+
+  @@id([collection, id])
+  @@index([terms], type: Gin, map: "bettermemory_index_entries_terms")
+  @@index([trigrams], type: Gin, map: "bettermemory_index_entries_trigrams")
+  @@index([keys(ops: JsonbPathOps)], type: Gin, map: "bettermemory_index_entries_keys")
+  @@index([messagePosition], map: "bettermemory_index_entries_message_position")
+  @@index([filePath], map: "bettermemory_index_entries_file_path")
+  @@map("bettermemory_index_entries")
+}
+
+// bettermemory:end

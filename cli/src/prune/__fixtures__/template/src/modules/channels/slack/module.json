@@ -1,0 +1,17 @@
+{
+  "id": "slack",
+  "kind": "channels",
+  "packages": ["@chat-adapter/slack", "chat"],
+  "env": [
+    {
+      "name": "SLACK_BOT_TOKEN",
+      "example": "xoxb-FAKE-example",
+      "description": "Bot token of your Slack app"
+    },
+    {
+      "name": "SLACK_SIGNING_SECRET",
+      "example": "0123456789abcdef",
+      "description": "Signing secret of your Slack app"
+    }
+  ]
+}

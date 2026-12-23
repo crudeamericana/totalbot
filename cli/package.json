@@ -1,0 +1,45 @@
+{
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "prettier": "3.10.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "name": "create-botstack",
+  "version": "0.1.1",
+  "description": "Create your own Botstack: a personal AI bot app.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ComposioHQ/botstack.git",
+    "directory": "cli"
+  },
+  "homepage": "https://github.com/ComposioHQ/botstack#readme",
+  "bugs": {
+    "url": "https://github.com/ComposioHQ/botstack/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"for (const file of ['README.md', 'LICENSE']) require('node:fs').copyFileSync('../' + file, file)\"",
+    "prepublishOnly": "npm run build"
+  },
+  "bin": {
+    "create-botstack": "dist/bin/create-botstack.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=26.15.0"
+  },
+  "dependencies": {
+    "@clack/prompts": "1.9.0",
+    "pg": "8.23.1",
+    "pnpm": "12.29.0",
+    "redis": "6.4.0",
+    "tar": "8.1.8",
+    "vercel": "69.2.0",
+    "zod": "4.6.7"
+  }
+}

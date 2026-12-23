@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "include": ["bin/**/*.ts", "src/**/*.ts"],
+  "exclude": [
+    "**/__fixtures__",
+    "src/**/*.test.ts",
+    "src/**/*test-helpers.ts",
+    "src/**/*.fixture.ts",
+    "src/**/fake-*.ts",
+    "src/prune/_utils/prune-fixture.ts",
+    "src/steps/channels/scripted-prompt.ts"
+  ]
+}

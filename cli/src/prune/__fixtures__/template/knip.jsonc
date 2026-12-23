@@ -1,0 +1,6 @@
+{
+  // @module cli
+  "ignore": ["**/__fixtures__/**"],
+  // @end cli
+  "workspaces": { ".": { "entry": ["src/modules/*/index.ts"] } },
+}

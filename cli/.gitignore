@@ -1,0 +1,4 @@
+# The npm build (`pnpm build`) and the README and LICENSE it copies in from the repo root.
+dist/
+/README.md
+/LICENSE

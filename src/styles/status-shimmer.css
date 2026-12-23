@@ -1,0 +1,34 @@
+/* A status line that is still happening: a brighter band passes through its letters, left to right.
+   Colors are the ink tokens; under reduced motion the line holds still in its resting color. */
+.status-shimmer {
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    var(--color-ink-tertiary) 0%,
+    var(--color-ink-tertiary) 38%,
+    var(--color-ink) 50%,
+    var(--color-ink-tertiary) 62%,
+    var(--color-ink-tertiary) 100%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: status-shimmer 1.6s linear infinite;
+}
+
+@keyframes status-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-shimmer {
+    color: var(--color-ink-tertiary);
+    background-image: none;
+    animation: none;
+  }
+}

@@ -1,0 +1,2 @@
+# The CLI edits template files by exact text and markers, so every checkout keeps LF (Windows CI included).
+* text=auto eol=lf

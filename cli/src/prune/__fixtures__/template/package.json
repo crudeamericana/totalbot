@@ -1,0 +1,17 @@
+{
+  "name": "botstack",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@chat-adapter/telegram": "4.48.0",
+    "chat": "4.48.0",
+    "next": "16.5.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2"
+  },
+  "optionalDependencies": {
+    "@chat-adapter/slack": "4.48.0"
+  }
+}

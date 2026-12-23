@@ -1,0 +1,12 @@
+{
+  "id": "slack",
+  "kind": "channels",
+  "packages": [],
+  "env": [
+    {
+      "name": "COMPOSIO_SLACK_AUTH_CONFIG_ID",
+      "example": "ac_example",
+      "description": "Composio auth config id for Slack, which people connect their Slack through."
+    }
+  ]
+}

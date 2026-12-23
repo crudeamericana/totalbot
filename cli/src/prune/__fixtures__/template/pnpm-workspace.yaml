@@ -1,0 +1,7 @@
+packages:
+  - packages/open-bot-avatar
+  # @module cli
+  - cli
+  # @end cli
+allowBuilds:
+  prisma: true

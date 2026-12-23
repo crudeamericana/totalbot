@@ -1,0 +1,9 @@
+{
+  "$schema": "../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../.oxlintrc.json"],
+  "rules": {
+    "botstack/no-process-env": "off",
+    "botstack/no-raw-cli-error": "error"
+  },
+  "ignorePatterns": ["src/prune/__fixtures__"]
+}

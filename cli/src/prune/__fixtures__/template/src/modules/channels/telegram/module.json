@@ -1,0 +1,12 @@
+{
+  "id": "telegram",
+  "kind": "channels",
+  "packages": ["@chat-adapter/telegram", "chat"],
+  "env": [
+    {
+      "name": "TELEGRAM_BOT_TOKEN",
+      "example": "123456:FAKE-example",
+      "description": "Token from BotFather"
+    }
+  ]
+}
