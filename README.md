@@ -1,6 +1,6 @@
-# totalbot
+# Totalbot
 
-Botstack-derived office agent control plane with an outbound persistent computer worker.
+Your always-on AI office agent control plane with an outbound persistent computer worker.
 
 - **[Start here: setup wizard](ONBOARDING.md)** — run `python setup.py` after downloading.
 - [Connect an InstaBox computer](INSTABOX.md)
@@ -9,4 +9,4 @@ Botstack-derived office agent control plane with an outbound persistent computer
 - [Engineering QA, reproduction and release gates](QA.md)
 - [Upstream attribution and setup](UPSTREAM.md)
 
-Development foundation only; see launch gates before customer deployment.
+Built on [Botstack](UPSTREAM.md) (MIT). Development foundation only; see launch gates before customer deployment.

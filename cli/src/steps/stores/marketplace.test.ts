@@ -135,7 +135,7 @@ describe("ensureStores, Marketplace", () => {
     );
   });
 
-  it("refuses a same-named store Botstack did not record", async () => {
+  it("refuses a same-named store Totalbot did not record", async () => {
     const dir = await setup();
     marketplace(dir, { stores: [{ id: "store_x", name: "my-bot-db" }] });
     const error = await failure(ensureStores(input(dir).args));

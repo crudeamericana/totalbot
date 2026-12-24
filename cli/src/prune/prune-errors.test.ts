@@ -15,7 +15,7 @@ import { prune } from "./prune.ts";
 const pruneError = (root: string, selection = minimal) =>
   prune(root, selection).catch((caught: Error) => caught);
 
-const templateBugFix = `This is a bug in the Botstack template. Report it at ${botstackIssuesUrl}`;
+const templateBugFix = `This is a bug in the Totalbot template. Report it at ${botstackIssuesUrl}`;
 
 describe("prune errors", () => {
   const copyFixture = usePruneFixture();
@@ -56,7 +56,7 @@ describe("prune errors", () => {
     );
 
     expect(await pruneError(root)).toMatchObject({
-      why: "The Botstack template is broken: src/modules/channels/slack/module.json does not match its folder.",
+      why: "The Totalbot template is broken: src/modules/channels/slack/module.json does not match its folder.",
       fix: templateBugFix,
     });
   });

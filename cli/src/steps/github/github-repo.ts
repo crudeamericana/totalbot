@@ -37,7 +37,7 @@ export async function ensureGithubRepo(input: {
   const notOurs = (why: string) =>
     new SetupError({
       step: "github",
-      userMessage: `${fullName} already exists on GitHub and Botstack didn't create it`,
+      userMessage: `${fullName} already exists on GitHub and Totalbot didn't create it`,
       why,
       fix: "Start a new setup with a different repository name (set BOTSTACK_GITHUB_REPO).",
       nextCommand: "create",
@@ -69,14 +69,14 @@ export async function ensureGithubRepo(input: {
     if (!sameId && !justCreatedByUs)
       throw notOurs(
         record === undefined
-          ? "It isn't in this project's setup record, and Botstack never pushes into a repository it didn't create."
+          ? "It isn't in this project's setup record, and Totalbot never pushes into a repository it didn't create."
           : "It was not created by this setup in the last hour, or not by your GitHub login, so it may belong to something else.",
       );
     if (!existing.private)
       throw new SetupError({
         step: "github",
         userMessage: `${fullName} is public`,
-        why: "The template must go in a private repository, and Botstack will not push it to a public one.",
+        why: "The template must go in a private repository, and Totalbot will not push it to a public one.",
         fix: `Make ${fullName} private on GitHub (Settings, Danger Zone, Change visibility).`,
       });
     if (!sameId)

@@ -82,7 +82,7 @@ export async function main(
     }
     if (caught instanceof NothingToResumeError) {
       err(
-        `There is nothing to resume in ${caught.dir}: it has no .botstack/setup.json.\nTo start a new setup, run: npx create-botstack\nTo continue one elsewhere, run from its folder or pass --dir <path>.`,
+        `There is nothing to resume in ${caught.dir}: it has no .botstack/setup.json.\nTo start a new setup, run: python setup.py\nTo continue one elsewhere, run from the downloaded Totalbot folder with --dir <path>.`,
       );
       return 1;
     }

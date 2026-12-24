@@ -5,8 +5,8 @@ export function templateBugError(problem: string, cause?: Error): SetupError {
   return new SetupError({
     step: "prune",
     userMessage: "Couldn't remove the options you didn't pick.",
-    why: `The Botstack template is broken: ${problem}.`,
-    fix: `This is a bug in the Botstack template. Report it at ${botstackIssuesUrl}`,
+    why: `The Totalbot template is broken: ${problem}.`,
+    fix: `This is a bug in the Totalbot template. Report it at ${botstackIssuesUrl}`,
     cause,
   });
 }

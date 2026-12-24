@@ -129,8 +129,8 @@ describe("main", () => {
     expect(await main(["resume", "--dir", tempDir()], h.deps(table()))).toBe(1);
     const text = h.err.join("\n");
     expect(text).toContain("nothing to resume");
-    expect(text).toContain("npx create-botstack");
-    expect(text).not.toContain("run: npx create-botstack resume");
+    expect(text).toContain("python setup.py");
+    expect(text).not.toContain("npx create-botstack");
   });
 
   it("points at a new setup when the run failed before anything was saved", async () => {
@@ -148,7 +148,7 @@ describe("main", () => {
     });
     expect(await main(["--dir", tempDir()], h.deps(steps))).toBe(1);
     const text = h.err.join("\n");
-    expect(text).toContain("Then run: npx create-botstack\n");
+    expect(text).toContain("Then run: python setup.py --dir ");
     expect(text).not.toContain("resume");
   });
 
@@ -250,6 +250,6 @@ describe("main", () => {
         h.deps(steps, { interrupt: controller.signal }),
       ),
     ).toBe(130);
-    expect(h.err.join("\n")).toBe("Stopped. Then run: npx create-botstack");
+    expect(h.err.join("\n")).toBe("Stopped. Then run: python setup.py");
   });
 });

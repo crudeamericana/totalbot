@@ -43,7 +43,7 @@ export async function migrate(input: {
     why: code ? `Prisma reported ${code}` : "Prisma failed",
     fix: missingVector
       ? "This database does not have the pgvector extension. Enable it with CREATE EXTENSION vector; or use Neon, which has it."
-      : "Check that DATABASE_URL points at an empty or Botstack database you can write to. Run with --verbose to see Prisma's output.",
+      : "Check that DATABASE_URL points at an empty or Totalbot database you can write to. Run with --verbose to see Prisma's output.",
     cause: input.verbose
       ? new Error(redact(result.output, [input.databaseUrl]))
       : undefined,

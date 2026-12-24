@@ -43,7 +43,7 @@ export function ChannelList({
         className="rounded-box border border-dashed border-line"
         icon={<IconChatBubble />}
         title="No channels in this app"
-        description="Run npx create-botstack again to add iMessage, Telegram or Slack."
+        description="Run python setup.py again from your downloaded Totalbot folder to add iMessage, Telegram or Slack."
       />
     );
   }

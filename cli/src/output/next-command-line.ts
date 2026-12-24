@@ -10,8 +10,8 @@ export function nextCommandLine(
       : `'${dir.replaceAll("'", `'\\''`)}'`;
   const dirArgs = quoted === undefined ? [] : ["--dir", quoted];
   return [
-    "npx",
-    "create-botstack",
-    ...(next === "resume" ? [next, ...dirArgs] : []),
+    "python",
+    "setup.py",
+    ...(next === "resume" || dir !== undefined ? dirArgs : []),
   ].join(" ");
 }
