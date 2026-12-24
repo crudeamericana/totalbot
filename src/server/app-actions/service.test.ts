@@ -176,6 +176,110 @@ describe("exact app approvals", () => {
     ).rejects.toThrow(Denied);
     expect(p.readLabels).toHaveBeenCalledTimes(1);
   });
+  it("binds Calendar to a stable exact seven-day window, strips extra data and dispatches once", async () => {
+    p.readCalendar = vi.fn(async () => ({
+      items: [
+        {
+          id: "event",
+          summary: "Synthetic",
+          start: { date: "2027-01-01", secret: "hidden" },
+          end: { date: "2027-01-02" },
+          description: "private",
+          attendees: ["private"],
+        },
+      ],
+      nextPageToken: "private token",
+    }));
+    const row = await propose(
+      t.db,
+      p,
+      bot,
+      "calendar",
+      {},
+      "calendar_list_events",
+    );
+    if (!("id" in row)) throw Error("missing request");
+    expect(row.kind).toBe("calendar_list_events");
+    expect(Date.parse(row.windowEnd!) - Date.parse(row.windowStart!)).toBe(
+      7 * 86400000,
+    );
+    expect(
+      await propose(t.db, p, bot, "calendar", {}, "calendar_list_events"),
+    ).toMatchObject({
+      id: row.id,
+      payloadHash: row.payloadHash,
+      windowStart: row.windowStart,
+    });
+    expect(p.list).toHaveBeenCalledWith("alpha", "calendar_list_events");
+    expect(p.readCalendar).not.toHaveBeenCalled();
+    await expect(
+      approve(t.db, p, "beta", row.id, row.payloadHash, true),
+    ).rejects.toThrow(Denied);
+    const r = await approve(t.db, p, "alpha", row.id, row.payloadHash, true);
+    expect(r).toEqual({ state: "succeeded" });
+    expect(p.readCalendar).toHaveBeenCalledExactlyOnceWith(
+      "alpha",
+      account.id,
+      { windowStart: row.windowStart, windowEnd: row.windowEnd },
+    );
+    expect(p.readLabels).not.toHaveBeenCalled();
+    expect(await get(t.db, bot, row.id)).toMatchObject({
+      result: {
+        events: [
+          {
+            id: "event",
+            summary: "Synthetic",
+            start: { date: "2027-01-01" },
+            end: { date: "2027-01-02" },
+          },
+        ],
+        truncated: true,
+      },
+    });
+    const record = await get(t.db, bot, row.id);
+    expect(JSON.stringify(record)).not.toContain("private");
+    await expect(
+      approve(t.db, p, "alpha", row.id, row.payloadHash, true),
+    ).rejects.toThrow(Denied);
+  });
+  it("fails closed if Calendar window changes, or the calendar account is replaced", async () => {
+    p.readCalendar = vi.fn(async () => ({ items: [] }));
+    const row = await propose(
+      t.db,
+      p,
+      bot,
+      "calendar1",
+      {},
+      "calendar_list_events",
+    );
+    if (!("id" in row)) throw Error("missing request");
+    await t.db.zipbotAppAction.update({
+      where: { id: row.id },
+      data: {
+        windowStart: new Date(
+          Date.parse(row.windowStart!) + 1000,
+        ).toISOString(),
+        windowEnd: new Date(Date.parse(row.windowEnd!) + 1000).toISOString(),
+      },
+    });
+    await expect(
+      approve(t.db, p, "alpha", row.id, row.payloadHash, true),
+    ).rejects.toThrow(Denied);
+    const row2 = await propose(
+      t.db,
+      p,
+      bot,
+      "calendar2",
+      {},
+      "calendar_list_events",
+    );
+    if (!("id" in row2)) throw Error("missing request");
+    p.list = vi.fn(async () => [{ ...account, createdAt: "replacement" }]);
+    expect(
+      await approve(t.db, p, "alpha", row2.id, row2.payloadHash, true),
+    ).toEqual({ state: "failed" });
+    expect(p.readCalendar).not.toHaveBeenCalled();
+  });
   it("only one concurrent approval reaches the provider", async () => {
     const row = await make();
     const outcomes = await Promise.allSettled([

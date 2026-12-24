@@ -1,7 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+type EventTime = { date?: string; dateTime?: string; timeZone?: string };
 type Action = {
+  kind: "gmail_list_labels" | "calendar_list_events";
+  windowStart: string | null;
+  windowEnd: string | null;
   id: string;
   accountId: string;
   accountLabel: string;
@@ -10,7 +14,13 @@ type Action = {
   createdAt: string;
   expiresAt: string;
   result: null | {
-    labels: { id: string; name: string; type: string }[];
+    events?: {
+      id: string;
+      summary?: string;
+      start: EventTime;
+      end: EventTime;
+    }[];
+    labels?: { id: string; name: string; type: string }[];
     truncated: boolean;
   };
 };
@@ -21,7 +31,7 @@ const call = async (data: Record<string, unknown>) => {
     body: JSON.stringify(data),
     cache: "no-store",
   });
-  if (res.status===429) throw new Error("ZIP_USAGE_FULL");
+  if (res.status === 429) throw new Error("ZIP_USAGE_FULL");
   if (!res.ok) throw Error("Request rejected");
   return res.json() as Promise<unknown>;
 };
@@ -55,7 +65,11 @@ export default function AppApprovals() {
       });
       await refresh();
     } catch (e) {
-      setError(e instanceof Error && e.message==="ZIP_USAGE_FULL" ? "Zip Usage is full today. Wait for the daily reset." : "Request rejected. Refresh before trying again.");
+      setError(
+        e instanceof Error && e.message === "ZIP_USAGE_FULL"
+          ? "Zip Usage is full today. Wait for the daily reset."
+          : "Request rejected. Refresh before trying again.",
+      );
     } finally {
       active.current = false;
       setBusy(false);
@@ -65,12 +79,13 @@ export default function AppApprovals() {
     <main className="mx-auto max-w-3xl space-y-5 p-5">
       <h1 className="text-2xl font-semibold">App approvals</h1>
       <p>
-        ZipBot asks before accessing your connected apps. Only viewing Gmail
-        label names is available right now. No messages are read or sent.
+        ZipBot asks before accessing your connected apps. It can view Gmail
+        labels or upcoming Google Calendar event titles and times. No messages
+        are read or sent, and no calendar events are changed.
       </p>
       <div className="flex flex-wrap gap-4">
         <Link className="underline" href="/connections">
-          Connect Gmail
+          Connect apps
         </Link>
         <button
           className="underline"
@@ -85,8 +100,8 @@ export default function AppApprovals() {
         <p>Loading…</p>
       ) : actions.length === 0 ? (
         <p>
-          No requests yet. Once Gmail is connected, ask ZipBot to show your
-          Gmail labels.
+          No requests yet. Connect Gmail or Google Calendar, then ask ZipBot to
+          show your Gmail labels or the next seven days of calendar events.
         </p>
       ) : (
         actions.map((a) => (
@@ -94,7 +109,18 @@ export default function AppApprovals() {
             key={a.id}
             className="space-y-2 rounded-xl border border-line p-4"
           >
-            <h2 className="font-semibold">View Gmail labels (read only)</h2>
+            <h2 className="font-semibold">
+              {a.kind === "calendar_list_events"
+                ? "View Google Calendar events (read only)"
+                : "View Gmail labels (read only)"}
+            </h2>
+            {a.kind === "calendar_list_events" && (
+              <p className="text-sm break-words">
+                Primary calendar: {a.windowStart} to {a.windowEnd} (UTC). Up to
+                20 events, titles and times only. No attendees, locations or
+                descriptions.
+              </p>
+            )}
             <p className="break-all">
               Account: {a.accountLabel} ({a.accountId.slice(-8)})
             </p>
@@ -105,8 +131,10 @@ export default function AppApprovals() {
             {a.state === "waiting_approval" && (
               <>
                 <p>
-                  Expires {new Date(a.expiresAt).toLocaleString()}. Approving
-                  reads only the names and types of labels.
+                  Expires {new Date(a.expiresAt).toLocaleString()}. Approving{" "}
+                  {a.kind === "calendar_list_events"
+                    ? "reads only the specified calendar window."
+                    : "reads only the names and types of labels."}
                 </p>
                 <div className="flex gap-3">
                   <button
@@ -128,15 +156,39 @@ export default function AppApprovals() {
             )}
             {a.state === "succeeded" && a.result && (
               <details>
-                <summary>View labels</summary>
+                <summary>
+                  {a.kind === "calendar_list_events"
+                    ? "View events"
+                    : "View labels"}
+                </summary>
                 <ul className="list-disc pl-5">
-                  {a.result.labels.map((x) => (
+                  {a.result.labels?.map((x) => (
                     <li key={x.id} className="break-all">
                       {x.name} ({x.type})
                     </li>
                   ))}
                 </ul>
-                {a.result.truncated && <p>Showing the first 100 labels.</p>}
+                {a.result.events && (
+                  <ul className="list-disc pl-5">
+                    {a.result.events.map((event) => (
+                      <li key={event.id} className="break-all">
+                        {event.summary || "Untitled event"}:{" "}
+                        {event.start.dateTime || event.start.date} to{" "}
+                        {event.end.dateTime || event.end.date}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {a.result.events?.length === 0 && (
+                  <p>No events found within this window.</p>
+                )}
+                {a.result.truncated && (
+                  <p>
+                    {a.kind === "calendar_list_events"
+                      ? "More events exist; only the first page was read."
+                      : "Showing the first 100 labels."}
+                  </p>
+                )}
               </details>
             )}
             {a.state === "failed" && (

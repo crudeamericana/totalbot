@@ -43,8 +43,9 @@ export default async function ConnectionsPage() {
               set it in your private .env and restart.
             </p>
             <p>
-              3. Come back here and connect the apps you want. ZipBot cannot yet
-              send or change things in connected apps.
+              3. Come back here and connect Gmail or Google Calendar, then ask
+              ZipBot to read labels or upcoming events. ZipBot cannot send or
+              change things in connected apps.
             </p>
             <p className="text-caption text-ink-secondary">
               Never paste a key into chat. Provider plans and limits apply.

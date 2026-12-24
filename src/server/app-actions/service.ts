@@ -2,7 +2,19 @@ import "server-only";
 import { reserveWorkInLockedTransaction } from "~/server/usage/service";
 import { createHash, randomUUID } from "node:crypto";
 import type { PrismaClient, Prisma } from "~/generated/prisma/client";
-import { endpoint, fields, labelsResponse, request } from "./contract";
+import {
+  endpoint,
+  fields,
+  labelsResponse,
+  request,
+  calendarEndpoint,
+  calendarParams,
+  calendarResponse,
+  calendarWindow,
+  weekMs,
+  kind,
+  type ActionKind,
+} from "./contract";
 import type { Provider } from "./provider";
 export class Denied extends Error {}
 type Binding = {
@@ -11,24 +23,56 @@ type Binding = {
   accountId: string;
   accountLabel: string;
   accountCreatedAt: string;
+  kind: string;
+  windowStart: string | null;
+  windowEnd: string | null;
 };
-const digest = (x: Binding) =>
-  createHash("sha256")
-    .update(
-      JSON.stringify([
-        1,
-        "gmail_list_labels",
-        "GET",
-        endpoint,
-        fields,
-        x.ownerId,
-        x.botId,
-        x.accountId,
-        x.accountCreatedAt,
-        x.accountLabel,
-      ]),
-    )
-    .digest("hex");
+const sha = (v: unknown) =>
+  createHash("sha256").update(JSON.stringify(v)).digest("hex");
+const digest = (x: Binding) => {
+  if (
+    x.kind === "gmail_list_labels" &&
+    x.windowStart === null &&
+    x.windowEnd === null
+  )
+    return sha([
+      1,
+      "gmail_list_labels",
+      "GET",
+      endpoint,
+      fields,
+      x.ownerId,
+      x.botId,
+      x.accountId,
+      x.accountCreatedAt,
+      x.accountLabel,
+    ]);
+  if (x.kind !== "calendar_list_events") throw new Denied();
+  const window = calendarWindow.parse({
+    windowStart: x.windowStart,
+    windowEnd: x.windowEnd,
+  });
+  return sha([
+    2,
+    x.kind,
+    "GET",
+    calendarEndpoint,
+    calendarParams(window),
+    x.ownerId,
+    x.botId,
+    x.accountId,
+    x.accountCreatedAt,
+    x.accountLabel,
+  ]);
+};
+const accountsFor = (
+  provider: Provider,
+  ownerId: string,
+  action: ActionKind,
+) =>
+  action === "gmail_list_labels"
+    ? provider.list(ownerId)
+    : provider.list(ownerId, action);
 const lock = async (tx: Prisma.TransactionClient, ownerId: string) => {
   const rows = await tx.$queryRaw<
     { id: string }[]
@@ -59,6 +103,9 @@ const publicSelect = {
   expiresAt: true,
   approvedAt: true,
   result: true,
+  kind: true,
+  windowStart: true,
+  windowEnd: true,
 } as const;
 export const propose = async (
   db: PrismaClient,
@@ -66,9 +113,13 @@ export const propose = async (
   bot: { ownerId: string; id: string },
   runId: string,
   original: unknown,
+  action: ActionKind = "gmail_list_labels",
 ) => {
+  kind.parse(action);
+  if (action === "calendar_list_events" && !provider.readCalendar)
+    throw new Denied();
   const { accountId } = request.parse(original);
-  const accounts = await provider.list(bot.ownerId);
+  const accounts = await accountsFor(provider, bot.ownerId, action);
   const chosen = accountId
     ? accounts.find((a) => a.id === accountId)
     : accounts.length === 1
@@ -79,10 +130,17 @@ export const propose = async (
       state: "choose_account",
       accounts: accounts.map((a) => ({ id: a.id, label: a.label })),
       message: accounts.length
-        ? "Choose which connected Gmail account to use."
-        : "Connect Gmail in Apps first.",
+        ? "Choose which connected account to use."
+        : "Connect the requested app in Apps first.",
     };
+  const start = new Date();
   const binding = {
+    kind: action,
+    windowStart: action === "calendar_list_events" ? start.toISOString() : null,
+    windowEnd:
+      action === "calendar_list_events"
+        ? new Date(start.getTime() + weekMs).toISOString()
+        : null,
     ownerId: bot.ownerId,
     botId: bot.id,
     accountId: chosen.id,
@@ -90,7 +148,19 @@ export const propose = async (
     accountCreatedAt: chosen.createdAt,
   };
   const hash = digest(binding);
-  const idem = runId + ":" + hash;
+  const idem =
+    runId +
+    ":" +
+    (action === "gmail_list_labels"
+      ? hash
+      : sha([
+          action,
+          binding.ownerId,
+          binding.botId,
+          binding.accountId,
+          binding.accountCreatedAt,
+          binding.accountLabel,
+        ]));
   return db.$transaction(async (tx) => {
     await lock(tx, bot.ownerId);
     if (
@@ -196,7 +266,7 @@ export const approve = async (
       });
       return null;
     }
-    await reserveWorkInLockedTransaction(tx,ownerId,now);
+    await reserveWorkInLockedTransaction(tx, ownerId, now);
     await tx.zipbotAppAction.update({
       where: { id },
       data: {
@@ -209,7 +279,8 @@ export const approve = async (
   });
   if (!claimed) return { state: "cancelled" };
   try {
-    const current = (await provider.list(ownerId)).find(
+    const action = kind.parse(claimed.kind);
+    const current = (await accountsFor(provider, ownerId, action)).find(
       (a) => a.id === claimed.accountId,
     );
     if (
@@ -228,13 +299,26 @@ export const approve = async (
       select: { id: true },
     });
     if (!valid) throw Error("Action no longer active");
-    const data = labelsResponse.parse(
-      await provider.readLabels(ownerId, claimed.accountId),
-    );
-    const result = {
-      labels: data.labels.slice(0, 100),
-      truncated: data.labels.length > 100,
-    };
+    let result: Prisma.InputJsonValue;
+    if (action === "gmail_list_labels") {
+      const data = labelsResponse.parse(
+        await provider.readLabels(ownerId, claimed.accountId),
+      );
+      result = {
+        labels: data.labels.slice(0, 100),
+        truncated: data.labels.length > 100,
+      };
+    } else {
+      if (!provider.readCalendar) throw Error("Unsupported action");
+      const window = calendarWindow.parse({
+        windowStart: claimed.windowStart,
+        windowEnd: claimed.windowEnd,
+      });
+      const data = calendarResponse.parse(
+        await provider.readCalendar(ownerId, claimed.accountId, window),
+      );
+      result = { events: data.items, truncated: Boolean(data.nextPageToken) };
+    }
     const changed = await db.zipbotAppAction.updateMany({
       where: {
         id,

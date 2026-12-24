@@ -181,6 +181,11 @@ export function localTransport(transport: typeof fetch = fetch): typeof fetch {
     // GPT-OSS uses the native Harmony template with tool calling; a low
     // reasoning budget leaves space for the answer in an 8K starter context.
     if (entry.id === "gpt-oss:20b") body.reasoning_effort = "low";
+    // The lightest Qwen3 starter is intended for CPU/low-memory machines.
+    // Ollama 0.40 maps "none" to Think=false for this model. Real streaming
+    // testing exposed a long thinking loop after a tool result with the
+    // default reasoning configuration; preserve the tool turn and answer.
+    if (entry.id === "qwen3:4b-q4_K_M") body.reasoning_effort = "none";
     try {
       const signal = init.signal
         ? AbortSignal.any([init.signal, AbortSignal.timeout(300000)])

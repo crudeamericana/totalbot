@@ -84,6 +84,7 @@ export async function activityOverview(
       select: {
         id: true,
         state: true,
+        kind: true,
         expiresAt: true,
         runningDeadline: true,
         createdAt: true,
@@ -159,7 +160,8 @@ export async function activityOverview(
     })),
     ...appActions.map((r) => ({
       id: r.id,
-      title: "Gmail labels",
+      title:
+        r.kind === "calendar_list_events" ? "Calendar events" : "Gmail labels",
       state:
         r.state === "waiting_approval" && r.expiresAt <= now
           ? "expired"

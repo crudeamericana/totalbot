@@ -66,4 +66,82 @@ describe("Gmail provider boundary", () => {
       { signal: expect.any(AbortSignal) },
     );
   });
+  it("lists only active Calendar accounts and reads the exact primary calendar window", async () => {
+    mock.list.mockResolvedValue({
+      items: [
+        {
+          id: "g",
+          createdAt: "today",
+          toolkit: { slug: "gmail" },
+          status: "ACTIVE",
+        },
+        {
+          id: "c",
+          createdAt: "today",
+          toolkit: { slug: "googlecalendar" },
+          status: "ACTIVE",
+        },
+      ],
+    });
+    expect(await gmailProvider.list("alpha", "calendar_list_events")).toEqual([
+      { id: "c", label: "Google Calendar", createdAt: "today" },
+    ]);
+    mock.proxy.mockResolvedValue({
+      status: 200,
+      data: {
+        items: [
+          {
+            id: "e",
+            summary: "Synthetic",
+            start: { dateTime: "2027-01-01T09:00:00-08:00" },
+            end: { dateTime: "2027-01-01T10:00:00-08:00" },
+            description: "never",
+          },
+        ],
+      },
+    });
+    const window = {
+      windowStart: "2027-01-01T00:00:00.000Z",
+      windowEnd: "2027-01-08T00:00:00.000Z",
+    };
+    expect(await gmailProvider.readCalendar!("alpha", "c", window)).toEqual({
+      items: [
+        {
+          id: "e",
+          summary: "Synthetic",
+          start: { dateTime: "2027-01-01T09:00:00-08:00" },
+          end: { dateTime: "2027-01-01T10:00:00-08:00" },
+        },
+      ],
+    });
+    expect(mock.proxy).toHaveBeenCalledExactlyOnceWith(
+      {
+        endpoint:
+          "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+        method: "GET",
+        connectedAccountId: "c",
+        userId: "alpha",
+        parameters: expect.arrayContaining([
+          { in: "query", name: "maxResults", value: "20" },
+          { in: "query", name: "timeMin", value: window.windowStart },
+          { in: "query", name: "timeMax", value: window.windowEnd },
+          {
+            in: "query",
+            name: "fields",
+            value:
+              "nextPageToken,items(id,summary,start(date,dateTime,timeZone),end(date,dateTime,timeZone))",
+          },
+        ]),
+      },
+      { signal: expect.any(AbortSignal) },
+    );
+    mock.proxy.mockClear();
+    await expect(
+      gmailProvider.readCalendar!("alpha", "c", {
+        ...window,
+        windowEnd: "2027-02-01T00:00:00.000Z",
+      }),
+    ).rejects.toThrow();
+    expect(mock.proxy).not.toHaveBeenCalled();
+  });
 });

@@ -392,6 +392,9 @@ model ZipbotAppAction {
   accountId String
   accountLabel String
   accountCreatedAt String
+  kind String @default("gmail_list_labels")
+  windowStart String?
+  windowEnd String?
   payloadHash String
   state String
   createdAt DateTime @default(now())

@@ -39,3 +39,54 @@ pnpm exec vitest run --maxWorkers=2
 - Upstream sign-up is open without email verification and the limiter is in-memory. Keep deployment access restricted until intentional single-owner/customer admission and usage controls are validated; no public customer launch yet.
 
 Next acceptance: run the production build to completion on a stable clean checkout with the tool/package cache outside the source directory; run the actual app against dedicated test Postgres/Redis, perform real browser sign-in/setup and every button, run owner and worker concurrency/denial cases, and measure cold/warm page load. Then verify one controlled provider onboarding with explicit permission. Do not label as production-ready until these pass.
+
+## P17 — real local runtime and typed Calendar read
+
+The disposable Linux machine had 9.7 GiB RAM, 9 Xeon Platinum 8573C CPU cores,
+and no detected GPU. The official Ollama v0.40.25 Linux amd64 archive was
+verified against the published SHA-256. ZipBot's actual `tools.local_models.prepare`
+started its own private cloud-disabled runner, checked the pinned Qwen3 4B
+manifest, downloaded the 2.62 GB weights through Ollama, then checked the
+installed digest and reported tool support. An actual native loopback chat
+returned `ZIPBOT LOCAL OK` (36.73 s cold); a real function-call generation
+selected `test_lookup` with Tacoma (40.35 s), and the final response incorporated
+the synthetic tool result `ZIP-441` (25.45 s). These are observed CPU smoke
+timings under concurrent engineering work, not hardware recommendations or
+production benchmarks. No external model account/paid inference, personal
+computer modification, real user data or external tool execution. Daemon stopped
+at completion; repeated preparation used the verified cached weights.
+
+A first real SDK streaming tool round trip invoked the correct tool once but
+failed to produce final text within 240 seconds. Ollama v0.40.25's
+[OpenAI compatibility source](https://github.com/ollama/ollama/blob/v0.40.25/openai/openai.go)
+confirms `reasoning_effort: "none"` maps to native `Think=false`. Set that
+only for the lightest CPU starter Qwen3 4B (the other models retain their
+independent settings). The rerun of the actual ZipBot SDK, using the same
+verified downloaded weights and no mocked transport, streamed one local
+function invocation and the correct final answer in 79.25 seconds. This is
+not a full local web-app acceptance. Reproduce with a running private,
+verified pinned Qwen3 4B runner and installed locked dependencies:
+
+```sh
+ZIPBOT_RUN_LIVE_LOCAL_SMOKE=1 pnpm exec vitest run --maxWorkers=1 src/server/model-access/local-model.live.test.ts
+```
+
+Normal test runs skip that test; it never downloads anything or contacts a
+cloud model. Six model adapter fixture tests also passed after the fix.
+The earlier connector/agent/activity/migration and route fixtures passed
+122 focused TypeScript checks (includes the six original model tests;
+subsequent six are a rerun), alongside 40 installer and seven worker Python
+tests, app/CLI typechecks and installer dry-run. No whole-suite green claim.
+
+Calendar migration 0012 adds a typed operation and fixed UTC window; existing
+Gmail digest and rows remain compatible. The owner approval binds the operation,
+account identity, exact seven-day bounds and fixed read-only fields. Provider
+dispatch rechecks account ownership and active request, claims at most once,
+strips private fields and returns at most 20 events. Tests cover tampering,
+foreign accounts, duplicate approvals, malformed responses, and activity UI
+projection. Connections and Setup identify supported apps; the general catalog
+remains visible but unsupported app connect controls are not promoted.
+
+No real Composio Calendar authorization or live data read, actual OpenRouter or
+eligible Groq consent and inference, fresh Docker installation (no Docker runtime
+available), Mac signing, or public production rollout occurred.

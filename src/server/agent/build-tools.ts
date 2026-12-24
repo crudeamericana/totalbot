@@ -18,6 +18,7 @@ export type BotTools = Partial<
     | "computer_create_job"
     | "computer_get_job"
     | "app_request_gmail_labels"
+    | "app_request_calendar_events"
     | "app_get_action"
     | "list_specialists"
     | "ask_specialist"

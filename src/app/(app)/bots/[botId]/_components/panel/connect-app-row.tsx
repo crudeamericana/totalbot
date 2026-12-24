@@ -27,6 +27,7 @@ export function ConnectAppRow({
   returnTo: RouterInputs["connections"]["connect"]["returnTo"];
 }) {
   const { connect, leaving } = useConnect();
+  const supported = app.slug === "gmail" || app.slug === "googlecalendar";
 
   return (
     <AnimatedItem
@@ -41,10 +42,12 @@ export function ConnectAppRow({
           {app.name}
         </span>
       }
-      description={app.noAuth ? "Ready" : null}
+      description={
+        !supported ? "Not supported yet" : app.noAuth ? "Ready" : null
+      }
     >
       <ItemActions>
-        {app.noAuth ? null : (
+        {app.noAuth || !supported ? null : (
           <Button
             loading={leaving}
             onClick={() => connect({ toolkit: app.slug, returnTo })}
