@@ -80,6 +80,7 @@ model Bot {
   runs                 Run[]
   computerJobs TotalbotJob[]
   appActions ZipbotAppAction[]
+  mailActions ZipbotMailAction[]
   delegatedTasks ZipbotDelegation[] @relation("DelegationParent")
   specialistTasks ZipbotDelegation[] @relation("DelegationSpecialist")
 
@@ -234,6 +235,7 @@ model User {
   appActions ZipbotAppAction[]
   delegations ZipbotDelegation[]
   agentMail ZipbotAgentMail?
+  mailActions ZipbotMailAction[]
   usageSettings ZipbotUsageSettings?
   usageDays ZipbotUsageDay[]
 
@@ -426,6 +428,9 @@ model ZipbotAgentMail {
   inboxId String
   email String
   sealedKey String
+  sendSealedKey String?
+  sendVersion String?
+  allowedRecipients String[] @default([])
   connectedAt DateTime @default(now())
   lastReadAt DateTime?
 }
@@ -442,4 +447,27 @@ model ZipbotUsageDay {
   day String
   admitted Int @default(0)
   @@id([ownerId, day])
+}
+
+model ZipbotMailAction {
+  id String @id
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  botId String
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+  runId String
+  inboxVersion String
+  sendVersion String?
+  email String
+  payload Json
+  digest String
+  state String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  approvedAt DateTime?
+  deadline DateTime?
+  finishedAt DateTime?
+  result Json?
+  @@unique([ownerId, runId, digest])
+  @@index([ownerId, state, createdAt])
 }

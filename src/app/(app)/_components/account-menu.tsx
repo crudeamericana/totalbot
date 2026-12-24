@@ -93,6 +93,9 @@ export function AccountMenu({
         <DropdownMenuItem render={<Link href="/usage" />}>
           Usage limits
         </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/mail-approvals" />}>
+          Mail approvals
+        </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/agent-mail" />}>
           Agent email
         </DropdownMenuItem>

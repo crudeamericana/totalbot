@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {
   useState,
   useEffect,
@@ -10,6 +11,8 @@ type Connection = {
   email: string;
   connectedAt: string;
   lastReadAt: string | null;
+  sendingEnabled: boolean;
+  allowedRecipients: string[];
 };
 type Message = { id: string; from: string; subject: string; timestamp: string };
 async function call(action: Record<string, unknown>) {
@@ -30,7 +33,8 @@ export default function AgentMailPage() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const active = useRef(false),
-    keyField = useRef<HTMLInputElement>(null);
+    keyField = useRef<HTMLInputElement>(null),
+    sendKeyField = useRef<HTMLInputElement>(null);
   const load = useCallback(async () => {
     try {
       setConnection(
@@ -81,6 +85,19 @@ export default function AgentMailPage() {
       action: "connect",
       inbox: String(form.get("inbox") ?? "").trim(),
       key,
+    });
+  }
+  function enableSend(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const key = sendKeyField.current?.value ?? "";
+    if (sendKeyField.current) sendKeyField.current.value = "";
+    void act({
+      action: "enableSend",
+      key,
+      recipients: String(form.get("recipients") ?? "")
+        .split(/[\s,]+/)
+        .filter(Boolean),
     });
   }
   return (
@@ -147,7 +164,8 @@ export default function AgentMailPage() {
             </label>
             <p className="text-sm">
               The key is encrypted when saved. Never paste it into chat. ZipBot
-              cannot send mail or access the inbox automatically yet.
+              can request reads only with your approval; sending requires a
+              separate scoped key and approved addresses.
             </p>
             <button
               className="rounded-lg bg-ink px-4 py-2 text-surface"
@@ -160,11 +178,14 @@ export default function AgentMailPage() {
       ) : (
         <section className="space-y-3 rounded-xl border border-line p-4">
           <h2 className="font-semibold">Connected inbox</h2>
+          <Link href="/mail-approvals" className="underline">
+            Mail approvals
+          </Link>
           <p className="break-all">{connection.email}</p>
           <p>
-            Read-only preview. Click below to view up to 20 recent sender names
-            and subjects. No messages will be sent or changed, and the model
-            cannot access them yet.
+            Click below to view up to 20 recent sender names and subjects. Ask
+            ZipBot to request approved reads or prepare an outgoing draft.
+            Nothing sends automatically.
           </p>
           <div className="flex flex-wrap gap-3">
             <button
@@ -186,6 +207,65 @@ export default function AgentMailPage() {
             Disconnecting removes the saved key from ZipBot, not the provider
             inbox. Revoke the key in AgentMail if you no longer need it.
           </p>
+          <div className="space-y-3 border-t border-line pt-4">
+            <h2 className="font-semibold">
+              Optional: let ZipBot prepare outgoing mail
+            </h2>
+            {connection.sendingEnabled ? (
+              <>
+                <p>
+                  Sending configured (not yet verified by a live send). Only
+                  these addresses are approved:{" "}
+                  {connection.allowedRecipients.join(", ")}
+                </p>
+                <button
+                  className="rounded-lg border px-4 py-2"
+                  disabled={busy}
+                  onClick={() => void act({ action: "disableSend" })}
+                >
+                  Disable sending
+                </button>
+              </>
+            ) : (
+              <p>Sending is off.</p>
+            )}
+            <form onSubmit={enableSend} className="space-y-3">
+              <p>
+                Create another inbox-scoped AgentMail key with inbox read and
+                message send permissions only. Enter addresses you explicitly
+                allow. You will still review and approve every exact message.
+              </p>
+              <label className="block">
+                Private sending key
+                <input
+                  className="mt-1 block w-full rounded-md border border-line p-2"
+                  type="password"
+                  ref={sendKeyField}
+                  required
+                  autoComplete="off"
+                  maxLength={512}
+                />
+              </label>
+              <label className="block">
+                Approved recipient addresses (maximum 10)
+                <textarea
+                  className="mt-1 block w-full rounded-md border border-line p-2"
+                  name="recipients"
+                  required
+                  maxLength={2550}
+                  placeholder="name@example.com"
+                />
+              </label>
+              <button
+                className="rounded-lg bg-ink px-4 py-2 text-surface"
+                disabled={busy}
+              >
+                {connection.sendingEnabled
+                  ? "Replace sending settings"
+                  : "Enable approved sending"}
+              </button>
+            </form>
+          </div>
           {messages && messages.length === 0 ? (
             <p>No recent messages.</p>
           ) : (

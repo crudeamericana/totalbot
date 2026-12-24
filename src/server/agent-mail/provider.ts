@@ -1,5 +1,15 @@
 import "server-only";
-import { address, apiKey, identity, messageList } from "./contract";
+import {
+  address,
+  apiKey,
+  identity,
+  messageList,
+  messageId,
+  messageDetail,
+  draft,
+  sendReceipt,
+} from "./contract";
+import type { z } from "zod";
 const base = "https://api.agentmail.to/v0/inboxes/";
 export type MailProvider = {
   verify: (
@@ -8,19 +18,44 @@ export type MailProvider = {
   ) => Promise<{ inbox_id: string; email: string }>;
   read: (inbox: string, key: string) => Promise<unknown>;
 };
-async function get(
+export type MailDispatchProvider = MailProvider & {
+  detail: (inbox: string, key: string, id: string) => Promise<unknown>;
+  send: (
+    inbox: string,
+    key: string,
+    payload: z.infer<typeof draft>,
+    idem: string,
+  ) => Promise<unknown>;
+};
+async function call(
   fetcher: typeof fetch,
   inbox: string,
   key: string,
-  suffix: "" | "/messages?limit=20",
+  suffix: string,
+  post?: { payload: z.infer<typeof draft>; idem: string },
 ) {
   const url = base + encodeURIComponent(address.parse(inbox)) + suffix;
+  const headers: Record<string, string> = {
+    Authorization: "Bearer " + apiKey.parse(key),
+    Accept: "application/json",
+  };
+  if (post) {
+    headers["Content-Type"] = "application/json";
+    headers["Idempotency-Key"] = post.idem;
+  }
   const r = await fetcher(url, {
-    method: "GET",
-    headers: {
-      Authorization: "Bearer " + apiKey.parse(key),
-      Accept: "application/json",
-    },
+    method: post ? "POST" : "GET",
+    headers,
+    ...(post
+      ? {
+          body: JSON.stringify({
+            to: [post.payload.to],
+            subject: post.payload.subject,
+            text: post.payload.text,
+            track_opens: false,
+          }),
+        }
+      : {}),
     redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(10000),
@@ -47,12 +82,30 @@ async function get(
     reader.releaseLock();
   }
 }
-/** No create, update, send, reply, arbitrary path or redirect capability. */
+/** Fixed scoped endpoints only. Dispatch is called by the approval service, never a model tool. */
 export const agentMailProvider = (
   fetcher: typeof fetch = fetch,
-): MailProvider => ({
+): MailDispatchProvider => ({
   verify: async (inbox, key) =>
-    identity.parse(await get(fetcher, inbox, key, "")),
+    identity.parse(await call(fetcher, inbox, key, "")),
   read: async (inbox, key) =>
-    messageList.parse(await get(fetcher, inbox, key, "/messages?limit=20")),
+    messageList.parse(await call(fetcher, inbox, key, "/messages?limit=20")),
+  detail: async (inbox, key, id) =>
+    messageDetail.parse(
+      await call(
+        fetcher,
+        inbox,
+        key,
+        "/messages/" + encodeURIComponent(messageId.parse(id)),
+      ),
+    ),
+  send: async (inbox, key, payload, idem) => {
+    if (!/^[a-f0-9-]{36}$/.test(idem)) throw Error("Invalid action identity");
+    return sendReceipt.parse(
+      await call(fetcher, inbox, key, "/messages/send", {
+        payload: draft.parse(payload),
+        idem,
+      }),
+    );
+  },
 });

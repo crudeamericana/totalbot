@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const parsed = input.safeParse(body.data);
   if (!parsed.success) return send({ error: "Invalid request" }, 400);
   try {
-    if (parsed.data.action === "connect")
+    if (parsed.data.action === "connect" || parsed.data.action === "enableSend")
       await enforceRateLimit("agent-mail-connect", session.user.id);
     return send(
       await mailAction(

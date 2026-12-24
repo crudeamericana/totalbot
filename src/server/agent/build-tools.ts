@@ -20,7 +20,9 @@ export type BotTools = Partial<
     | "app_request_gmail_labels"
     | "app_get_action"
     | "list_specialists"
-    | "ask_specialist",
+    | "ask_specialist"
+    | "mail_request"
+    | "mail_get_action",
     Tool
   >
 >;

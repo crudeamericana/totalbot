@@ -1,3 +1,4 @@
+import { mailTools } from "~/server/mail-approvals/agent-tools";
 import { reserveModelCall } from "~/server/usage/service";
 import { delegationTools } from "~/server/delegation/agent-tools";
 import { appTools } from "~/server/app-actions/agent-tools";
@@ -152,6 +153,11 @@ export const runBotTurn = async (
           )
         : {},
       bot: {
+        ...(bot.isMain &&
+        input.source.kind === "chat" &&
+        input.source.channel === "web"
+          ? mailTools(db, bot, run.id)
+          : {}),
         ...(bot.isMain &&
         input.source.kind === "chat" &&
         input.source.channel === "web"

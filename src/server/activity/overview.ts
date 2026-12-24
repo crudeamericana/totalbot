@@ -15,6 +15,7 @@ export async function activityOverview(
     runs,
     computerJobs,
     appActions,
+    mailActions,
     delegations,
   ] = await Promise.all([
     db.bot.findFirst({
@@ -90,6 +91,19 @@ export async function activityOverview(
       orderBy: { createdAt: "desc" },
       take: limit,
     }),
+    db.zipbotMailAction.findMany({
+      where: { ownerId },
+      select: {
+        id: true,
+        state: true,
+        expiresAt: true,
+        deadline: true,
+        createdAt: true,
+        sendVersion: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    }),
     db.zipbotDelegation.findMany({
       where: { ownerId },
       select: {
@@ -103,7 +117,7 @@ export async function activityOverview(
       take: limit,
     }),
   ]);
-  const [filePending, appPending] = await Promise.all([
+  const [filePending, appPending, mailPending] = await Promise.all([
     db.totalbotJob.count({
       where: {
         ownerId,
@@ -112,6 +126,9 @@ export async function activityOverview(
       },
     }),
     db.zipbotAppAction.count({
+      where: { ownerId, state: "waiting_approval", expiresAt: { gt: now } },
+    }),
+    db.zipbotMailAction.count({
       where: { ownerId, state: "waiting_approval", expiresAt: { gt: now } },
     }),
   ]);
@@ -154,6 +171,18 @@ export async function activityOverview(
       at: r.createdAt,
       href: "/app-actions",
     })),
+    ...mailActions.map((r) => ({
+      id: r.id,
+      title: r.sendVersion ? "Email draft" : "Inbox read",
+      state:
+        r.state === "waiting_approval" && r.expiresAt <= now
+          ? "expired"
+          : r.state === "running" && r.deadline && r.deadline <= now
+            ? "unconfirmed"
+            : r.state,
+      at: r.createdAt,
+      href: "/mail-approvals",
+    })),
     ...delegations.map((r) => ({
       id: r.id,
       title: `Second opinion: ${r.specialistName}`,
@@ -164,5 +193,13 @@ export async function activityOverview(
   ]
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, limit);
-  return { main, routines, triggers, events, filePending, appPending };
+  return {
+    main,
+    routines,
+    triggers,
+    events,
+    filePending,
+    appPending,
+    mailPending,
+  };
 }
