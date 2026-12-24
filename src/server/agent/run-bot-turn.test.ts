@@ -174,7 +174,13 @@ describe("runBotTurn", () => {
         .map((x) => x.name)
         .filter((n) => n.startsWith("app_"));
       expect(names.sort()).toEqual(
-        channel === "web" ? ["app_get_action", "app_request_gmail_labels"] : [],
+        channel === "web"
+          ? [
+              "app_get_action",
+              "app_request_calendar_events",
+              "app_request_gmail_labels",
+            ]
+          : [],
       );
     }
   });
@@ -257,9 +263,7 @@ describe("runBotTurn", () => {
     await turn.finished;
     expect(model.doStreamCalls).toHaveLength(1);
     expect((await usageStatus(db, ownerId)).admitted).toBe(1);
-    expect(await turn.failureMessage).toContain(
-      "Zip Usage is full",
-    );
+    expect(await turn.failureMessage).toContain("Zip Usage is full");
   });
 
   it("only gives mail request/status tools to the main assistant in web chat", async () => {

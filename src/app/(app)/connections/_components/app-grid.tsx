@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { useConnect } from "~/app/_hooks/use-connect";
 import { useFinishConnect } from "~/app/_hooks/use-finish-connect";
 import { useShowFailure } from "~/app/_hooks/use-show-failure";
 import { AppCardList } from "~/app/(app)/connections/_components/app-card-list";
@@ -43,6 +44,7 @@ export function AppGrid() {
   );
   const [removeServerOpen, setRemoveServerOpen] = useState(false);
   useFinishConnect("/connections");
+  const { connect, leaving } = useConnect();
   const accounts = useQuery(trpc.connections.listAccounts.queryOptions());
   // The last results stay while a new search loads, so typing never blanks the grid.
   const toolkits = useInfiniteQuery(
@@ -97,9 +99,49 @@ export function AppGrid() {
         }
       />
       <p className="text-sm text-ink-secondary">
-        Connected apps can be managed here. Agent execution is disabled until
-        operation-specific approval controls are ready.
+        Gmail labels and upcoming Google Calendar events work with one-time
+        approval. Other catalog apps are not available for agent execution yet.
       </p>
+      <section
+        className="grid gap-3 sm:grid-cols-2"
+        aria-label="Supported apps"
+      >
+        {[
+          { slug: "gmail", name: "Gmail", description: "View your labels." },
+          {
+            slug: "googlecalendar",
+            name: "Google Calendar",
+            description: "See the next seven days of events.",
+          },
+        ].map((app) => {
+          const connected = accounts.data?.apps.some(
+            (a) =>
+              a.slug === app.slug &&
+              a.accounts.some((a) => a.status === "active"),
+          );
+          return (
+            <div
+              key={app.slug}
+              className="space-y-2 rounded-xl border border-line p-4"
+            >
+              <h2 className="font-semibold">{app.name}</h2>
+              <p>{app.description}</p>
+              {connected ? (
+                <p className="text-sm">Connected. Ask ZipBot in chat.</p>
+              ) : (
+                <Button
+                  disabled={accounts.isPending || accounts.isError || leaving}
+                  onClick={() =>
+                    connect({ toolkit: app.slug, returnTo: "/connections" })
+                  }
+                >
+                  Connect {app.name}
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </section>
       <div className="flex flex-col gap-4">
         {view.kind === "loading" ? <AppGridSkeleton /> : null}
         {view.kind === "error" ? (

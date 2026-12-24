@@ -19,7 +19,7 @@ On Windows prefer WSL Linux for the local worker. The wizard is interactive and 
 
 ## Model access
 
-Quick Start uses the cardless OpenRouter free plan. You can also choose Vercel’s existing Gateway identity or BYOK with your own [AI Gateway API key](https://vercel.com/ai-gateway); these are optional, separate from the free allowance, and provider charges may apply. Local hosting can use an on-device model or OpenRouter. No Gateway key is required for Quick Start or on-device inference. BYOK for a new Vercel installation is entered at a masked prompt and sent to the provider environment through the existing installer, not stored in the setup state. If interrupted before the keys step completes, the wizard asks again; for already-deployed projects use the Vercel project environment settings and redeploy. This is not support for importing consumer subscription sessions, arbitrary model endpoints, or local inference.
+Quick Start uses the cardless OpenRouter free plan. You can also choose Vercel’s existing Gateway identity or BYOK with your own [AI Gateway API key](https://vercel.com/ai-gateway); these are optional, separate from the free allowance, and provider charges may apply. Local hosting can use an on-device model or OpenRouter. No Gateway key is required for Quick Start or on-device inference. BYOK for a new Vercel installation is entered at a masked prompt and sent to the provider environment through the existing installer, not stored in the setup state. If interrupted before the keys step completes, the wizard asks again; for already-deployed projects use the Vercel project environment settings and redeploy. BYOK does not import consumer subscription sessions or arbitrary model endpoints; the separate on-device path handles local inference.
 
 ## Computer (optional)
 
@@ -151,6 +151,24 @@ docs exclude unattended batch/enterprise workloads; it is not appropriate
 for ZipBot's personal-agent default. Pollinations currently has no official
 free tool-capable model. None is enabled and no owner account signup is
 requested for them. Revisit if provider terms, billing and security permit.
+
+## Connect your apps (optional)
+
+From Account → Connections, open the official Composio sign-in/create-account
+link if your deployment is not configured. The installation owner adds the
+private Composio key to the deployment environment (or local .env) and
+restarts; do not paste keys into chat. This is not a requirement for Quick Start.
+Review the provider's account consent independently. In Connections, choose
+Connect Gmail or Connect Google Calendar and finish the provider sign-in.
+Ask ZipBot to view Gmail labels or the next seven days of your main calendar,
+then open App approvals and inspect the exact read operation before approving.
+Google Calendar reads only one page of up to 20 event titles/start/end times,
+including overlapping ongoing events, within the displayed UTC window. It does
+not request attendee emails, locations, descriptions, invitations or changes.
+No automatic replay or arbitrary connected-app execution. Other catalog apps
+are marked unsupported for agent execution; existing account management remains.
+The executor and result privacy have synthetic tests, not real Google consent
+or live account read approval yet. Provider limits and OAuth scopes remain separate.
 
 ## On-device model Quick Start
 

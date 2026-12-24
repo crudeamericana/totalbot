@@ -52,7 +52,10 @@ export function AppCard({
     ? `Add a ${app.name} account`
     : `Connect ${app.name}`;
   // An app with no sign-in has nothing to connect, so its corner says it is ready instead.
-  const connectButton = app.noAuth ? (
+  const supported = app.slug === "gmail" || app.slug === "googlecalendar";
+  const connectButton = !supported ? (
+    <span className="text-label text-ink-secondary">Not supported yet</span>
+  ) : app.noAuth ? (
     <span className="text-label text-ink-secondary">Ready</span>
   ) : (
     <Tooltip content={hasAccounts ? "Add account" : "Connect"}>

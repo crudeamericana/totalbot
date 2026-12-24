@@ -56,8 +56,9 @@ export default async function SetupPage() {
             3. Connect your apps (optional)
           </h2>
           <p className="text-body text-ink-secondary">
-            Connect Gmail to try viewing label names with your approval. ZipBot
-            cannot send or change anything in these apps yet.
+            Connect Gmail to view labels or Google Calendar to see upcoming
+            events with your approval. ZipBot cannot send or change anything in
+            these apps yet.
           </p>
           <Button render={<Link href="/connections" />}>
             View connections

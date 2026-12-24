@@ -1,0 +1,2 @@
+ALTER TABLE "ZipbotAppAction" ADD COLUMN "kind" TEXT NOT NULL DEFAULT 'gmail_list_labels', ADD COLUMN "windowStart" TEXT, ADD COLUMN "windowEnd" TEXT;
+ALTER TABLE "ZipbotAppAction" ADD CONSTRAINT "ZipbotAppAction_typed_scope" CHECK (("kind" = 'gmail_list_labels' AND "windowStart" IS NULL AND "windowEnd" IS NULL) OR ("kind" = 'calendar_list_events' AND "windowStart" IS NOT NULL AND "windowEnd" IS NOT NULL));
