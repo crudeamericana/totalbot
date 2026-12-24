@@ -80,6 +80,8 @@ model Bot {
   runs                 Run[]
   computerJobs TotalbotJob[]
   appActions ZipbotAppAction[]
+  delegatedTasks ZipbotDelegation[] @relation("DelegationParent")
+  specialistTasks ZipbotDelegation[] @relation("DelegationSpecialist")
 
   @@unique([ownerId, nameKey])
 }
@@ -230,6 +232,7 @@ model User {
   customMcpServers CustomMcpServer[]
   computer TotalbotComputer?
   appActions ZipbotAppAction[]
+  delegations ZipbotDelegation[]
 
   @@unique([email])
   @@map("user")
@@ -391,4 +394,24 @@ model ZipbotAppAction {
   result Json?
   @@unique([ownerId, idem])
   @@index([ownerId, state, createdAt])
+}
+
+model ZipbotDelegation {
+  id String @id
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  parentId String
+  parent Bot @relation("DelegationParent", fields: [parentId], references: [id], onDelete: Cascade)
+  specialistId String
+  specialist Bot @relation("DelegationSpecialist", fields: [specialistId], references: [id], onDelete: Cascade)
+  specialistName String
+  runId String
+  brief String
+  state String
+  result String?
+  startedAt DateTime @default(now())
+  deadline DateTime
+  finishedAt DateTime?
+  @@unique([ownerId, runId])
+  @@index([ownerId, startedAt])
 }
