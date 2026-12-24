@@ -1,3 +1,4 @@
+import { delegationTools } from "~/server/delegation/agent-tools";
 import { appTools } from "~/server/app-actions/agent-tools";
 import { computerTools } from "~/server/computer/agent-tools";
 import "server-only";
@@ -149,6 +150,11 @@ export const runBotTurn = async (
           )
         : {},
       bot: {
+        ...(bot.isMain &&
+        input.source.kind === "chat" &&
+        input.source.channel === "web"
+          ? delegationTools(agentDeps, bot, run.id, input.abortSignal)
+          : {}),
         ...(input.source.kind === "chat" && input.source.channel === "web"
           ? appTools(db, bot, run.id)
           : {}),
