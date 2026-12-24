@@ -29,6 +29,8 @@ export async function ensureStores(input: {
   acceptTerms: MarketplaceInput["acceptTerms"];
   pollIntervalMs?: number;
   pollTimeoutMs?: number;
+  freeOnly?: boolean;
+  confirmExistingFree?: MarketplaceInput["confirmExistingFree"];
 }): Promise<{
   migrationUrl: string | undefined;
   projectEnv: Record<string, string>;
@@ -42,6 +44,8 @@ export async function ensureStores(input: {
     acceptTerms: input.acceptTerms,
     pollIntervalMs: input.pollIntervalMs ?? 3000,
     pollTimeoutMs: input.pollTimeoutMs ?? fiveMinutesMs,
+    freeOnly: input.freeOnly === true,
+    confirmExistingFree: input.confirmExistingFree,
   };
   const projectEnv: Record<string, string> = {};
 

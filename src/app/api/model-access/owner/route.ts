@@ -26,9 +26,15 @@ const input = z.union([
     ]),
   }),
   z.strictObject({
-    action: z.enum(["groq", "byok"]),
+    action: z.literal("byok"),
     key: z.string().min(20).max(256),
     confirmed: z.literal(true),
+  }),
+  z.strictObject({
+    action: z.literal("groq"),
+    key: z.string().min(20).max(256),
+    confirmed: z.literal(true),
+    eligibleDeveloper: z.literal(true),
   }),
 ]);
 export async function POST(req: Request) {
@@ -70,6 +76,7 @@ export async function POST(req: Request) {
         parsed.data.key,
         env.BETTER_AUTH_SECRET,
         parsed.data.confirmed,
+        parsed.data.eligibleDeveloper,
       );
     if (parsed.data.action === "byok" && "key" in parsed.data)
       await connectByok(

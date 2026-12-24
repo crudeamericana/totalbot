@@ -4,6 +4,7 @@ import {
   json,
   stubGithub as stubFetch,
 } from "../github/github-test-helpers.ts";
+import { chooseFreePlan } from "./_utils/free-plan.ts";
 import { ensureStores } from "./stores.ts";
 import {
   input,
@@ -103,5 +104,101 @@ describe("ensureStores, Marketplace plans and other stores", () => {
       return undefined;
     });
     await ensureStores(input(dir).args);
+  });
+});
+
+describe("cardless free setup", () => {
+  const free = {
+    id: "free",
+    name: "Free",
+    cost: "$0/month",
+    paymentMethodRequired: false,
+  };
+  it("requires an unambiguous available free plan that needs no card or payment", () => {
+    expect(chooseFreePlan([free])).toEqual(free);
+    for (const unsafe of [
+      { ...free, cost: "$0 then $5" },
+      { ...free, cost: "" },
+      { ...free, name: "Trial" },
+      { ...free, paymentMethodRequired: true },
+      { ...free, paymentMethodRequired: undefined },
+      { ...free, disabled: true },
+      { ...free, initialCharge: "$5" },
+      { ...free, preauthorizationAmount: 1 },
+      { ...free, type: "prepayment" },
+      { ...free, minimumAmount: "5.00" },
+      { ...free, maximumAmountAutoPurchasePerPeriod: 5 },
+      { ...free, quote: [{ amount: "1.01" }] },
+    ])
+      expect(chooseFreePlan([unsafe])).toBeUndefined();
+    expect(chooseFreePlan([free, { ...free, id: "another" }])).toBeUndefined();
+    expect(chooseFreePlan([free], "paid")).toBeUndefined();
+  });
+  it("selects the explicit plan id for both free stores", async () => {
+    const dir = await setup();
+    const { calls } = marketplace(dir, { plans: [free] });
+    await ensureStores({ ...input(dir).args, freeOnly: true });
+    expect(
+      calls.filter((c) => new URL(c.url).pathname.endsWith("/plans")),
+    ).toHaveLength(2);
+    const creates = calls.filter((c) =>
+      c.url.includes("/storage/stores/integration/direct"),
+    );
+    expect(creates).toHaveLength(2);
+    for (const call of creates)
+      expect(JSON.parse(call.body ?? "{}").billingPlanId).toBe("free");
+  });
+  it("never creates a store on a paid or unverified plan", async () => {
+    const dir = await setup();
+    const { calls } = marketplace(dir, {
+      plans: [free],
+      installs: (call) =>
+        json([
+          {
+            ...install("neon", "icfg_neon"),
+            billingPlan: { id: "scale_v3", scope: "installation" },
+          },
+        ]),
+    });
+    const open = vi.fn();
+    await expect(
+      ensureStores({ ...input(dir).args, freeOnly: true, open }),
+    ).rejects.toMatchObject({
+      userMessage: expect.stringContaining("No verified no-card Free plan"),
+    });
+    expect(calls.some((c) => c.url.includes("integration/direct"))).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+  });
+  it("never opens paid checkout after free allocation is exhausted", async () => {
+    const dir = await setup();
+    marketplace(dir, {
+      plans: [free],
+      create: () =>
+        json(
+          { error: { message: "No free billing plans are available" } },
+          { status: 400 },
+        ),
+    });
+    const open = vi.fn();
+    await expect(
+      ensureStores({ ...input(dir).args, freeOnly: true, open }),
+    ).rejects.toMatchObject({
+      userMessage: expect.stringContaining("No verified no-card Free plan"),
+    });
+    expect(open).not.toHaveBeenCalled();
+  });
+  it("does not reconnect a previously created store without confirming its current plan", async () => {
+    const dir = await setup("created");
+    const { calls } = marketplace(dir, {
+      stores: [{ id: "store_my-bot-db", name: "my-bot-db" }],
+    });
+    const confirmExistingFree = vi.fn().mockResolvedValue(false);
+    await expect(
+      ensureStores({ ...input(dir).args, freeOnly: true, confirmExistingFree }),
+    ).rejects.toMatchObject({
+      userMessage: expect.stringContaining("No verified no-card Free plan"),
+    });
+    expect(confirmExistingFree).toHaveBeenCalledWith("Neon", "my-bot-db");
+    expect(calls.some((c) => c.url.endsWith("/connections"))).toBe(false);
   });
 });

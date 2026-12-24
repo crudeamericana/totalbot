@@ -21,6 +21,7 @@ export default function Extras() {
   const [status, setStatus] = useState<Status | null>(null),
     [key, setKey] = useState(""),
     [confirmed, setConfirmed] = useState(false),
+    [eligible, setEligible] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
@@ -30,15 +31,21 @@ export default function Extras() {
   }, []);
   async function connect(e: FormEvent) {
     e.preventDefault();
-    if (busy || !confirmed || !key.trim()) return;
+    if (busy || !confirmed || !eligible || !key.trim()) return;
     setBusy(true);
     setError("");
     try {
       setStatus(
-        await api({ action: "groq", key: key.trim(), confirmed: true }),
+        await api({
+          action: "groq",
+          key: key.trim(),
+          confirmed: true,
+          eligibleDeveloper: true,
+        }),
       );
       setKey("");
       setConfirmed(false);
+      setEligible(false);
     } catch {
       setError("Couldn't verify the Groq key. Check it and your free plan.");
     } finally {
@@ -87,86 +94,110 @@ export default function Extras() {
           Groq {status?.groqConnected ? "· Key verified" : ""}
         </h2>
         <p>
-          Optional additional free-plan capacity. ZipBot caps this provider at
-          100 reserved requests per day. Actual limits may be lower. No paid
-          fallback.
+          Optional for eligible developers and businesses only (not direct
+          consumer use). ZipBot caps this provider at 100 reserved requests per
+          day. Actual limits may be lower. No paid fallback.
         </p>
         {status?.groqConnected ? (
           <button disabled={busy} className="underline" onClick={disconnect}>
             Disconnect Groq
           </button>
         ) : (
-          <form className="space-y-3" onSubmit={connect}>
-            <a
-              className="block underline"
-              href="https://console.groq.com/keys"
-              target="_blank"
-              rel="noreferrer"
-            >
-              1. Sign up / sign in to Groq and create your free API key ↗
-            </a>
-            <label className="block">
-              2. Paste your API key
-              <input
-                className="mt-1 block w-full rounded border border-line p-2"
-                type="password"
-                autoComplete="off"
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-                required
-                maxLength={256}
-              />
-            </label>
-            <label className="block text-sm">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />{" "}
-              I confirm this is my no-billing Groq Free plan and authorize
-              ZipBot to send my requests to Groq. ZipBot can verify the key, but
-              not the billing tier. I will disconnect if I upgrade; otherwise
-              provider charges could apply.
-            </label>
-            <p className="text-sm">
-              Confirmation expires in 30 days. Review{" "}
-              <a
-                href="https://console.groq.com/docs/your-data"
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              >
-                Groq data controls
-              </a>{" "}
-              and enable zero-data-retention if appropriate.
-            </p>
-            <button
-              disabled={
-                busy || !confirmed || !key || !status?.openrouterConnected
-              }
-              className="rounded bg-ink px-4 py-2 text-surface"
-            >
-              {busy ? "Verifying…" : "Connect Groq"}
-            </button>
-          </form>
+          <details className="space-y-3">
+            <summary className="cursor-pointer underline">
+              Developer / business connection
+            </summary>
+            <form className="space-y-3" onSubmit={connect}>
+              <label className="block text-sm">
+                <input
+                  type="checkbox"
+                  checked={eligible}
+                  onChange={(e) => setEligible(e.target.checked)}
+                />{" "}
+                I use Groq for eligible developer or business purposes under the{" "}
+                <a
+                  href="https://console.groq.com/docs/legal/services-agreement"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  Groq Services Agreement
+                </a>
+                , not direct consumer use.
+              </label>
+              {eligible && (
+                <>
+                  <a
+                    className="block underline"
+                    href="https://console.groq.com/keys"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    1. Sign up / sign in to Groq and create your free API key ↗
+                  </a>
+                  <label className="block">
+                    2. Paste your API key
+                    <input
+                      className="mt-1 block w-full rounded border border-line p-2"
+                      type="password"
+                      autoComplete="off"
+                      value={key}
+                      onChange={(e) => setKey(e.target.value)}
+                      required
+                      maxLength={256}
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    <input
+                      type="checkbox"
+                      checked={confirmed}
+                      onChange={(e) => setConfirmed(e.target.checked)}
+                    />{" "}
+                    I confirm this is my no-billing Groq Free plan and authorize
+                    ZipBot to send my requests to Groq. ZipBot can verify the
+                    key, but not the billing tier. I will disconnect if I
+                    upgrade; otherwise provider charges could apply.
+                  </label>
+                  <p className="text-sm">
+                    Confirmation expires in 30 days. Review{" "}
+                    <a
+                      href="https://console.groq.com/docs/your-data"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                    >
+                      Groq data controls
+                    </a>{" "}
+                    and enable zero-data-retention if appropriate.
+                  </p>
+                  <button
+                    disabled={
+                      busy ||
+                      !confirmed ||
+                      !eligible ||
+                      !key ||
+                      !status?.openrouterConnected
+                    }
+                    className="rounded bg-ink px-4 py-2 text-surface"
+                  >
+                    {busy ? "Verifying…" : "Connect Groq"}
+                  </button>
+                </>
+              )}
+            </form>
+          </details>
         )}
       </section>
-      <section className="rounded-xl border border-line p-4">
-        <h2 className="font-semibold">
-          Cloudflare Workers AI · Not available yet
-        </h2>
+      <details className="text-sm text-ink-secondary">
+        <summary className="cursor-pointer">
+          Other providers being evaluated
+        </summary>
         <p>
-          Free capacity exists, but we haven't verified a safe free-plan-only
-          connection. No signup needed today.
+          Cloudflare: free-plan billing could not be verified safely.
+          Pollinations: no eligible official free tool-capable model. No signups
+          needed.
         </p>
-      </section>
-      <section className="rounded-xl border border-line p-4">
-        <h2 className="font-semibold">Pollinations · Not available yet</h2>
-        <p>
-          Its free official catalog does not currently offer a tool-capable chat
-          model. No signup needed today.
-        </p>
-      </section>
+      </details>
       {error && <p role="alert">{error}</p>}
       <Link
         href="/"

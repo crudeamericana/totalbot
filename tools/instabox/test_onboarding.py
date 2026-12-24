@@ -56,6 +56,8 @@ class Onboarding(unittest.TestCase):
                 if "bin/create-botstack.ts" in args:
                     self.assertEqual(kw["env"]["ZIPBOT_MODEL_MODE"],"openrouter_free")
                     self.assertEqual(kw["env"]["BOTSTACK_DEFAULT_MODEL"],"openrouter/free")
+                    self.assertEqual(kw["env"]["ZIPBOT_FREE_SETUP"],"1")
+                    self.assertEqual(kw["env"]["BOTSTACK_CHANNELS"],"")
                     self.assertNotIn("AI_GATEWAY_API_KEY",kw["env"])
                     state=target/".botstack/setup.json"
                     state.parent.mkdir(exist_ok=True)
@@ -63,6 +65,12 @@ class Onboarding(unittest.TestCase):
             with patch.object(wizard,"run",side_effect=run):
                 self.assertEqual(wizard.cloud(target),"https://office.vercel.app")
                 self.assertEqual(wizard.cloud(target),"https://office.vercel.app")
+
+    def test_web_first_setup_skips_optional_computer_without_provider_login(self):
+        with patch.object(wizard.sys, "argv", ["setup.py"]), patch.object(wizard.sys.stdin,"isatty",return_value=True), patch.object(wizard, "ask",side_effect=["vercel","skip"]), patch.object(wizard, "cloud",return_value="https://office.vercel.app") as cloud, patch.object(wizard,"worker") as worker:
+            wizard.main()
+            worker.assert_not_called()
+            self.assertFalse(cloud.call_args.kwargs["allow_paid_infra"])
 
     def test_declining_cloud_never_runs_commands(self):
         with patch.object(wizard, "need"), patch.object(wizard, "confirm", return_value=False), patch.object(wizard, "run") as run:

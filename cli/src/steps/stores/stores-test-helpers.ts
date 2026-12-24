@@ -70,6 +70,7 @@ export type Overrides = {
   installs?: (call: Call) => Response | undefined;
   stores?: object[] | (() => object[]);
   products?: object[];
+  plans?: object[];
   create?: (call: Call) => Response | undefined;
   env?: object[] | (() => object[]);
 };
@@ -90,6 +91,8 @@ export function marketplace(dir: string, overrides: Overrides = {}) {
       const slug = new URL(call.url).searchParams.get("integrationIdOrSlug");
       return json([install(slug ?? "", `icfg_${slug}`)]);
     }
+    if (pathname.endsWith("/plans"))
+      return json({ plans: overrides.plans ?? [] });
     if (pathname.endsWith("/products"))
       return json({
         products: overrides.products ?? [

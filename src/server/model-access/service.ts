@@ -241,9 +241,13 @@ export async function connectGroq(
   rawKey: string,
   secret: string,
   confirmed: boolean,
+  eligibleDeveloper: boolean,
   transport: typeof fetch = fetch,
 ) {
-  if (!confirmed) throw Error("Confirm the no-card Free plan");
+  if (!confirmed || !eligibleDeveloper)
+    throw Error(
+      "Confirm eligible developer/business use and no-billing Free plan",
+    );
   const key = groqKey.parse(rawKey);
   // The official model-list endpoint validates the key and pinned model without inference.
   // Billing tier is not exposed by this API; the explicit confirmation remains essential.

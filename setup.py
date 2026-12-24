@@ -73,11 +73,13 @@ def show_signup(code,path):
     if sys.stdout.isatty():
         print("Private setup code (enter this on Create account): " + code)
 
-def cloud(directory):
+def cloud(directory, allow_paid_infra=False):
     need("pnpm", "https://pnpm.io/installation")
     need("node", "Node 26.15 or later: https://nodejs.org")
     need("gh", "https://cli.github.com")
-    if not confirm("Create or resume your dedicated Vercel project, GitHub repository, database/Redis and deployment? Review provider plans and charges; use a test database, never a customer database"):
+    if not confirm("Create or resume your private Vercel project, GitHub repository and dedicated storage? " +
+                   ("Advanced hosting: your selected plans and charges apply." if allow_paid_infra else
+                    "Free setup only: no paid plan or checkout. If free storage is unavailable, choose Local or supply your own dedicated stores.")):
         return None
     run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"])
     # Reuse the complete upstream installer and its non-secret state, account binding and pricing gates.
@@ -92,6 +94,10 @@ def cloud(directory):
         except (subprocess.CalledProcessError, FileNotFoundError): ref = "main"
     child_env = dict(os.environ)
     child_env.pop("ZIPBOT_SIGNUP_CODE",None)
+    child_env["ZIPBOT_FREE_SETUP"]="0" if allow_paid_infra else "1"
+    if not allow_paid_infra and not state.get("answers"):
+        child_env["BOTSTACK_CHANNELS"]="" # Chat first, integrations optional.
+        child_env["BOTSTACK_MEMORY"]="openclaw"
     code,code_path=cloud_signup(directory,state.get("completedSteps",[]))
     if code:
         child_env["ZIPBOT_SIGNUP_CODE"]=code
@@ -324,11 +330,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--worker-only", action="store_true")
+    parser.add_argument("--allow-paid-infra", action="store_true",
+                        help="Advanced only: allow existing paid hosting plans after explicit confirmation")
     parser.add_argument("--stop-local", action="store_true", help="Stop only this installation's local stores, without deleting data")
     parser.add_argument("--dir", type=Path, default=ROOT.parent / "totalbot-install")
     args = parser.parse_args()
     if args.dry_run:
-        print("No calls or writes. Choose Vercel (GitHub + Vercel sign-in; installer creates project and stores) or local (automatic Docker Postgres/Redis or existing stores). Free AI connects after setup; existing Gateway or BYOK is optional. Choose InstaBox device-code login or your own Linux worker. Confirm charges before creation/wake.")
+        print("No calls or writes. Choose Vercel (GitHub + Vercel sign-in; installer creates project and stores) or local (automatic Docker Postgres/Redis or existing stores). Free AI connects after setup; existing Gateway or BYOK is optional. Worker setup is optional; skip by default. Free hosted setup never opens paid checkout; existing or Local storage remains an alternative.")
         return
     if not sys.stdin.isatty():
         raise ValueError("Run setup in an interactive terminal; secret prompts must not be redirected")
@@ -344,9 +352,13 @@ def main():
             local()
             return
         if choice != "vercel": raise ValueError("Choose vercel or local")
-        host = cloud(args.dir.resolve())
+        host = cloud(args.dir.resolve(), allow_paid_infra=args.allow_paid_infra)
         if host is None: return
-    target = ask("Computer: instabox or local (your own Linux compute)", "local" if host.startswith("http:") else "instabox")
+    target = ask("Optional computer: skip (start chatting), local (your own Linux compute), or instabox (provider costs may apply)", "skip")
+    if target == "skip":
+        print(f"Open {host}, create your private account and choose Quick Start. Connect a computer later if you want.")
+        return
+    if target not in {"local","instabox"}: raise ValueError("Choose skip, local or instabox")
     worker(target, host, None if args.worker_only else args.dir.resolve() / ".botstack/totalbot-worker.json")
 
 if __name__ == "__main__":

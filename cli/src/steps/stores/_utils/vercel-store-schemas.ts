@@ -45,3 +45,28 @@ export const projectEnvSchema = z.object({
     }),
   ),
 });
+
+// The provider's live plan catalog, not a guessed plan id. Unknown fields
+// cannot establish a free plan. Some partners omit optional amount fields.
+export const billingPlansSchema = z.object({
+  plans: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string(),
+      cost: z.string(),
+      paymentMethodRequired: z.boolean().optional(),
+      disabled: z.boolean().optional(),
+      initialCharge: z.union([z.string(), z.number()]).nullish(),
+      preauthorizationAmount: z.union([z.string(), z.number()]).nullish(),
+      minimumAmount: z.union([z.string(), z.number()]).nullish(),
+      maximumAmountAutoPurchasePerPeriod: z
+        .union([z.string(), z.number()])
+        .nullish(),
+      quote: z
+        .array(z.object({ amount: z.union([z.string(), z.number()]) }))
+        .optional(),
+      type: z.string().optional(),
+      scope: z.string().optional(),
+    }),
+  ),
+});

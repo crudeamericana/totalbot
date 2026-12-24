@@ -348,10 +348,13 @@ describe("card-free model access", () => {
       Response.json({ data: [{ id: GROQ_MODEL }] }),
     );
     await expect(
-      connectGroq(t.db, "owner", gsk, secret, false, models),
+      connectGroq(t.db, "owner", gsk, secret, false, true, models),
+    ).rejects.toThrow();
+    await expect(
+      connectGroq(t.db, "owner", gsk, secret, true, false, models),
     ).rejects.toThrow();
     expect(models).not.toHaveBeenCalled();
-    await connectGroq(t.db, "owner", gsk, secret, true, models);
+    await connectGroq(t.db, "owner", gsk, secret, true, true, models);
     expect(models).toHaveBeenCalledTimes(1);
     const [url, init] = models.mock.calls[0] as unknown as [
       string,
