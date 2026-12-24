@@ -45,7 +45,7 @@ class LocalStack(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             values=local_stack.config(root)
-            with patch.object(wizard,"ROOT",root),patch.object(wizard.getpass,"getpass",side_effect=["","fixture-gateway"]) as ask:
+            with patch.object(wizard,"ROOT",root),patch.object(wizard,"ask",return_value="byok"),patch.object(wizard.getpass,"getpass",side_effect=["","fixture-gateway"]) as ask:
                 wizard.local_env(local_stack.urls(values))
                 self.assertEqual(ask.call_count,2)
             local_stack.verify_app_env(root,values)

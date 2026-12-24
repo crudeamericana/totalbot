@@ -5,11 +5,14 @@ import { Page, PageHeader } from "~/design-system/components/page";
 import { getSession } from "~/server/better-auth/server";
 import { findMainBot } from "~/server/bots/_utils/find-main-bot";
 import { db } from "~/server/db";
+import { status as modelStatus } from "~/server/model-access/service";
 
 export default async function Home() {
   const session = await getSession();
 
   if (session) {
+    const model = await modelStatus(db, session.user.id);
+    if (model.mode === "free" && !model.connected) redirect("/model");
     const mainBot = await findMainBot(db, session.user.id);
     redirect(mainBot === null ? "/bots/new" : `/bots/${mainBot.id}`);
   }

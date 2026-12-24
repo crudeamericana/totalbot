@@ -35,6 +35,7 @@
     "typecheck": "pnpm --filter open-bot-avatar build && tsc --noEmit"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "3.0.105",
     "@ai-sdk/react": "4.0.201",
     "@bettermemory/core": "0.1.0",
     "@composio/core": "0.34.0",

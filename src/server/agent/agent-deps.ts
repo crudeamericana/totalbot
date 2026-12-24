@@ -2,6 +2,11 @@ import "server-only";
 import type { BetterMemory } from "@bettermemory/core";
 import { createGateway, type LanguageModel, type ToolSet } from "ai";
 import { env } from "~/env";
+import { status, readKey } from "~/server/model-access/service";
+import {
+  freeModel,
+  FreeModelConnectionError,
+} from "~/server/model-access/model";
 import type { PrismaClient } from "~/generated/prisma/client";
 import { db } from "~/server/db";
 import {
@@ -24,15 +29,11 @@ export type AgentDeps = {
   }) => Promise<{ release: () => Promise<void> }>;
 };
 
-const cache: { deps?: Promise<AgentDeps> } = {};
+const cache: { deps?: Promise<Omit<AgentDeps, "model">> } = {};
 
-const buildDefaultAgentDeps = async (): Promise<AgentDeps> => {
-  const gateway = createGateway(
-    env.AI_GATEWAY_API_KEY ? { apiKey: env.AI_GATEWAY_API_KEY } : {},
-  );
+const buildDefaultAgentDeps = async (): Promise<Omit<AgentDeps, "model">> => {
   return {
     db,
-    model: gateway(env.BOTSTACK_DEFAULT_MODEL),
     // Fail closed while generic provider calls lack exact action approval.
     // Dynamic tool names and descriptions are not a safe permission boundary.
     composioTools: async () => ({}),
@@ -42,11 +43,27 @@ const buildDefaultAgentDeps = async (): Promise<AgentDeps> => {
   };
 };
 
-/** The real model through AI Gateway, Composio, Better Memory on Postgres and Redis limits; built once. */
-export const defaultAgentDeps = () => {
+/** Cache shared resources, never the owner-selected model or key. */
+export const defaultAgentDeps = async (
+  ownerId?: string,
+): Promise<AgentDeps> => {
   cache.deps ??= buildDefaultAgentDeps().catch((error: unknown) => {
     cache.deps = undefined;
     throw error;
   });
-  return cache.deps;
+  const base = await cache.deps;
+  const mode = ownerId
+    ? (await status(db, ownerId)).mode
+    : env.ZIPBOT_MODEL_MODE === "openrouter_free"
+      ? "free"
+      : "gateway";
+  if (mode === "free") {
+    if (!ownerId || !(await readKey(db, ownerId, env.BETTER_AUTH_SECRET)))
+      throw new FreeModelConnectionError();
+    return { ...base, model: freeModel(db, ownerId, env.BETTER_AUTH_SECRET) };
+  }
+  const gateway = createGateway(
+    env.AI_GATEWAY_API_KEY ? { apiKey: env.AI_GATEWAY_API_KEY } : {},
+  );
+  return { ...base, model: gateway(env.BOTSTACK_DEFAULT_MODEL) };
 };

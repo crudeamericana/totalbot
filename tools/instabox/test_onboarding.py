@@ -48,6 +48,22 @@ class Onboarding(unittest.TestCase):
             self.assertEqual(wizard.cloud_signup(target,["env"]),(None,path))
             self.assertFalse(path.exists())
 
+    def test_cloud_free_default_passes_no_gateway_key(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"signup_file",side_effect=lambda directory: directory/".env.fixture"), patch.object(wizard,"need"),patch.object(wizard,"confirm",return_value=True),patch.object(wizard,"ask",return_value="free"),patch.dict(os.environ,{"AI_GATEWAY_API_KEY":"old-fixture"}):
+            target=Path(tmp)
+            def run(args,**kw):
+                if "rev-parse" in args:return "abc123"
+                if "bin/create-botstack.ts" in args:
+                    self.assertEqual(kw["env"]["ZIPBOT_MODEL_MODE"],"openrouter_free")
+                    self.assertEqual(kw["env"]["BOTSTACK_DEFAULT_MODEL"],"openrouter/free")
+                    self.assertNotIn("AI_GATEWAY_API_KEY",kw["env"])
+                    state=target/".botstack/setup.json"
+                    state.parent.mkdir(exist_ok=True)
+                    state.write_text(json.dumps({"templateRef":"abc123","completedSteps":["env","keys","deploy"],"resources":[{"kind":"deployment","status":"created","url":"https://office.vercel.app"}]}))
+            with patch.object(wizard,"run",side_effect=run):
+                self.assertEqual(wizard.cloud(target),"https://office.vercel.app")
+                self.assertEqual(wizard.cloud(target),"https://office.vercel.app")
+
     def test_declining_cloud_never_runs_commands(self):
         with patch.object(wizard, "need"), patch.object(wizard, "confirm", return_value=False), patch.object(wizard, "run") as run:
             self.assertIsNone(wizard.cloud(Path("/unused")))
@@ -112,7 +128,7 @@ class Onboarding(unittest.TestCase):
             self.assertNotIn("fixture-key",(target/".botstack/setup.json").read_text())
 
     def test_local_secret_file_is_private_and_never_overwritten(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)), patch.object(wizard.getpass,"getpass",side_effect=["postgres://user:fixture@localhost:5432/test","redis://localhost:6379","fixture-composio","fixture-gateway"]) as prompt:
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)), patch.object(wizard,"ask",return_value="byok"), patch.object(wizard.getpass,"getpass",side_effect=["postgres://user:fixture@localhost:5432/test","redis://localhost:6379","fixture-composio","fixture-gateway"]) as prompt:
             wizard.local_env()
             path=Path(tmp)/".env"
             original=path.read_text()
@@ -126,8 +142,16 @@ class Onboarding(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"not private"):
                 wizard.local_env()
 
+    def test_no_card_local_setup_needs_no_model_key(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)), patch.object(wizard,"ask",return_value="free"), patch.object(wizard.getpass,"getpass",side_effect=["postgres://user:fixture@localhost:5432/test","redis://localhost:6379",""]):
+            wizard.local_env()
+            data=(Path(tmp)/".env").read_text()
+            self.assertIn('ZIPBOT_MODEL_MODE="openrouter_free"',data)
+            self.assertNotIn("AI_GATEWAY_API_KEY",data)
+            self.assertEqual(wizard.local_runtime_env()["ZIPBOT_MODEL_MODE"],"openrouter_free")
+
     def test_local_chat_skips_optional_composio_key(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)), patch.object(wizard.getpass,"getpass",side_effect=["postgres://user:fixture@localhost:5432/test","redis://localhost:6379","","fixture-gateway"]):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)), patch.object(wizard,"ask",return_value="byok"), patch.object(wizard.getpass,"getpass",side_effect=["postgres://user:fixture@localhost:5432/test","redis://localhost:6379","","fixture-gateway"]):
             wizard.local_env()
             contents=(Path(tmp)/".env").read_text()
             self.assertNotIn("COMPOSIO_API_KEY",contents)

@@ -11,7 +11,11 @@ import type { RunLog } from "../../output/run-log.ts";
 import { completeStep } from "../../state/setup-state.ts";
 
 /** Generated once and kept after that: a new one would sign every user out, or break the webhook Telegram already points at. */
-const keptSecrets = ["BETTER_AUTH_SECRET", "TELEGRAM_WEBHOOK_SECRET", "ZIPBOT_SIGNUP_CODE"];
+const keptSecrets = [
+  "BETTER_AUTH_SECRET",
+  "TELEGRAM_WEBHOOK_SECRET",
+  "ZIPBOT_SIGNUP_CODE",
+];
 
 /** Every variable the deployed app needs, with a fresh BETTER_AUTH_SECRET, plus what each picked channel provisioned. Store URLs come only from `stores.projectEnv`: a Marketplace integration sets its own under the app's names. Keys for pruned modules are absent because `keys` only holds what the chosen modules need. */
 export function buildProjectEnv(input: {
@@ -22,8 +26,21 @@ export function buildProjectEnv(input: {
   productionUrl: string;
 }): Record<string, string> {
   const code = process.env.ZIPBOT_SIGNUP_CODE;
+  const mode = process.env.ZIPBOT_MODEL_MODE;
+  if (mode && !["openrouter_free", "gateway"].includes(mode))
+    throw new SetupError({
+      step: "env",
+      userMessage: "Invalid AI setup choice",
+      why: "Choose free or your existing Gateway.",
+      fix: "Rerun the ZipBot setup wizard.",
+    });
   if (code && !/^[A-Za-z0-9_-]{32,128}$/.test(code)) {
-    throw new SetupError({step:"env",userMessage:"Invalid private ZipBot setup code",why:"Use a random URL-safe value of 32-128 characters.",fix:"Rerun the ZipBot setup wizard."});
+    throw new SetupError({
+      step: "env",
+      userMessage: "Invalid private ZipBot setup code",
+      why: "Use a random URL-safe value of 32-128 characters.",
+      fix: "Rerun the ZipBot setup wizard.",
+    });
   }
   return {
     ...input.stores.projectEnv,
@@ -33,6 +50,7 @@ export function buildProjectEnv(input: {
     ...input.keys,
     ...input.channelEnv,
     ...(code ? { ZIPBOT_SIGNUP_CODE: code } : {}),
+    ...(mode ? { ZIPBOT_MODEL_MODE: mode } : {}),
   };
 }
 
