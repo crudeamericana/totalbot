@@ -1,3 +1,4 @@
+import { readComputerBody } from "~/server/computer/body";
 import { auth } from "~/server/better-auth";
 import { db } from "~/server/db";
 import { ownerInput } from "~/server/computer/contract";
@@ -9,27 +10,19 @@ export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session)
     return Response.json({ error: "Unauthorized" }, { status: 401, headers });
-  if (!request.headers.get("Content-Type")?.startsWith("application/json"))
-    return Response.json({ error: "JSON required" }, { status: 415, headers });
   const origin = request.headers.get("Origin");
   if (origin && origin !== new URL(request.url).origin)
     return Response.json(
       { error: "Origin rejected" },
       { status: 403, headers },
     );
-  const text = await request.text();
-  if (Buffer.byteLength(text) > 65536)
-    return Response.json({ error: "Too large" }, { status: 413, headers });
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
+  const body = await readComputerBody(request);
+  if ("error" in body)
     return Response.json(
-      { error: "Invalid request" },
-      { status: 400, headers },
+      { error: body.error },
+      { status: body.status, headers },
     );
-  }
-  const parsed = ownerInput.safeParse(raw);
+  const parsed = ownerInput.safeParse(body.data);
   if (!parsed.success)
     return Response.json(
       { error: "Invalid request" },

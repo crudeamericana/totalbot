@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 type Job = {
   id: string;
   state: string;
@@ -32,9 +32,13 @@ export default function ComputerPage() {
   const [enrollment, setEnrollment] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const active = useRef(false);
   const refresh = useCallback(async () => {
     try {
-      setSnapshot((await invoke({ action: "list" })) as Snapshot);
+      const next = (await invoke({ action: "list" })) as Snapshot;
+      setSnapshot(next);
+      if (next.computer?.deviceExpires || next.computer?.disabled)
+        setEnrollment(null);
       setError("");
     } catch {
       setError("Could not load computer status");
@@ -44,6 +48,8 @@ export default function ComputerPage() {
     void refresh();
   }, [refresh]);
   async function act(action: Record<string, unknown>) {
+    if (active.current) return;
+    active.current = true;
     setBusy(true);
     try {
       const result = (await invoke(action)) as { enrollment?: string };
@@ -53,6 +59,7 @@ export default function ComputerPage() {
     } catch {
       setError("Computer request rejected. Refresh before trying again.");
     } finally {
+      active.current = false;
       setBusy(false);
     }
   }
@@ -160,7 +167,14 @@ export default function ComputerPage() {
               Wake & process approved work
             </button>
           )}
-        <button onClick={() => void refresh()}>Refresh status</button>
+        <button
+          disabled={busy}
+          onClick={() => {
+            if (!active.current) void refresh();
+          }}
+        >
+          Refresh status
+        </button>
       </div>
       <h2 className="text-lg font-semibold">Jobs and approvals</h2>
       {snapshot?.jobs.map((job) => (

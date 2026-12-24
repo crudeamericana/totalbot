@@ -132,4 +132,71 @@ describe("durable computer integration", () => {
       workerAction(t.db, deviceA, { action: "lease" }),
     ).rejects.toThrow(ComputerDenied);
   }, 60000);
+  it("reaps stale approvals offline, preserves active rows, and enforces queue quota", async () => {
+    const ownerId = "stress";
+    const botId = "stress-bot";
+    await t.db.user.create({
+      data: { id: ownerId, name: ownerId, email: "stress@example.test" },
+    });
+    await t.db.bot.create({
+      data: {
+        id: botId,
+        ownerId,
+        name: ownerId,
+        nameKey: ownerId,
+        palette: "blue",
+        shape: "star",
+      },
+    });
+    await ownerAction(t.db, ownerId, { action: "provision" });
+    const payload = { op: "write_file", path: "x.txt", text: "hello" } as const;
+    const create = (idem: string) =>
+      ownerAction(t.db, ownerId, {
+        action: "create",
+        botId,
+        idem,
+        payload,
+        requireApproval: true,
+      });
+    for (let i = 0; i < 20; i++) await create("old-" + i);
+    await expect(create("over-cap")).rejects.toThrow(ComputerDenied);
+    await t.db.totalbotJob.updateMany({
+      where: { ownerId },
+      data: { approvalExpires: new Date(0) },
+    });
+    const fresh = await create("fresh");
+    if (!fresh || !("id" in fresh)) throw Error("missing job");
+    expect(await create("fresh")).toEqual(fresh);
+    const future = new Date(Date.now() + 3600000);
+    await t.db.totalbotJob.createMany({
+      data: Array.from({ length: 60 }, (_, i) => ({
+        id: "history-" + i,
+        ownerId,
+        botId,
+        idem: "history-" + i,
+        payload,
+        payloadHash: payloadDigest(payload),
+        state: "cancelled",
+        createdAt: future,
+      })),
+    });
+    const listed = await ownerAction(t.db, ownerId, { action: "list" });
+    if (!listed || !("jobs" in listed) || !listed.jobs)
+      throw Error("missing list");
+    expect(listed.jobs).toHaveLength(50);
+    expect(listed.jobs[0]).toMatchObject({
+      id: fresh.id,
+      state: "waiting_approval",
+    });
+    expect(
+      await t.db.totalbotJob.count({
+        where: { ownerId, state: "waiting_approval" },
+      }),
+    ).toBe(1);
+    expect(
+      await t.db.totalbotJobEvent.count({
+        where: { job: { ownerId }, state: "cancelled" },
+      }),
+    ).toBe(20);
+  }, 60000);
 });

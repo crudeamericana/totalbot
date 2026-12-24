@@ -42,6 +42,45 @@ const safeJob = {
   result: true,
 } as const;
 
+// Run under the same owner-row lock, even if the computer is offline.
+async function reapExpired(tx: Prisma.TransactionClient, ownerId: string) {
+  const expired = await tx.totalbotJob.findMany({
+    where: {
+      ownerId: ownerId,
+      state: { in: ["leased", "running"] },
+      leaseExpires: { lte: new Date() },
+    },
+    select: { id: true },
+  });
+  for (const j of expired) {
+    await tx.totalbotJob.update({
+      where: { id: j.id },
+      data: {
+        state: "failed",
+        result: { reason: "Lease expired; reconcile before retry" },
+        leaseHash: null,
+        leaseExpires: null,
+      },
+    });
+    await event(tx, j.id, "failed");
+  }
+  const waiting = await tx.totalbotJob.findMany({
+    where: {
+      ownerId: ownerId,
+      state: "waiting_approval",
+      approvalExpires: { lte: new Date() },
+    },
+    select: { id: true },
+  });
+  for (const j of waiting) {
+    await tx.totalbotJob.update({
+      where: { id: j.id },
+      data: { state: "cancelled" },
+    });
+    await event(tx, j.id, "cancelled");
+  }
+}
+
 export async function ownerAction(
   db: PrismaClient,
   ownerId: string,
@@ -62,13 +101,22 @@ export async function ownerAction(
       return { enrollment, expiresInSeconds: 600 };
     }
     const computer = await lock(tx, ownerId);
+    if (computer) await reapExpired(tx, ownerId);
     if (input.action === "list") {
-      const jobs = await tx.totalbotJob.findMany({
-        where: { ownerId },
+      // Active work must never be hidden by a burst of terminal jobs.
+      const active = await tx.totalbotJob.findMany({
+        where: { ownerId, state: { notIn: [...terminal] } },
         select: safeJob,
-        orderBy: { createdAt: "desc" },
-        take: 50,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 20,
       });
+      const history = await tx.totalbotJob.findMany({
+        where: { ownerId, state: { in: [...terminal] } },
+        select: safeJob,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 50 - active.length,
+      });
+      const jobs = [...active, ...history];
       return {
         computer: computer
           ? {
@@ -285,41 +333,7 @@ export async function workerAction(
       data: { heartbeat: new Date() },
     });
     if (input.action === "lease") {
-      const expired = await tx.totalbotJob.findMany({
-        where: {
-          ownerId: c.ownerId,
-          state: { in: ["leased", "running"] },
-          leaseExpires: { lte: new Date() },
-        },
-        select: { id: true },
-      });
-      for (const j of expired) {
-        await tx.totalbotJob.update({
-          where: { id: j.id },
-          data: {
-            state: "failed",
-            result: { reason: "Lease expired; reconcile before retry" },
-            leaseHash: null,
-            leaseExpires: null,
-          },
-        });
-        await event(tx, j.id, "failed");
-      }
-      const waiting = await tx.totalbotJob.findMany({
-        where: {
-          ownerId: c.ownerId,
-          state: "waiting_approval",
-          approvalExpires: { lte: new Date() },
-        },
-        select: { id: true },
-      });
-      for (const j of waiting) {
-        await tx.totalbotJob.update({
-          where: { id: j.id },
-          data: { state: "cancelled" },
-        });
-        await event(tx, j.id, "cancelled");
-      }
+      await reapExpired(tx, c.ownerId);
       if (
         await tx.totalbotJob.count({
           where: { ownerId: c.ownerId, state: { in: ["leased", "running"] } },
