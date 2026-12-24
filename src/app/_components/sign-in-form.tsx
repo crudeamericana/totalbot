@@ -132,7 +132,7 @@ export function SignInForm({
             <Button type="submit" variant="primary" loading={isSubmitting}>
               {creatingAccount
                 ? freeStarter
-                  ? "Create account and connect free AI"
+                  ? "Create account and choose AI"
                   : "Create account"
                 : "Sign in"}
             </Button>

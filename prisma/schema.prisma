@@ -239,6 +239,7 @@ model User {
   usageSettings ZipbotUsageSettings?
   usageDays ZipbotUsageDay[]
   modelAccess ZipbotModelAccess?
+  providerDays ZipbotProviderDay[]
 
   @@unique([email])
   @@map("user")
@@ -477,10 +478,24 @@ model ZipbotModelAccess {
   ownerId String @id
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   freeSelected Boolean @default(false)
+  byokSelected Boolean @default(false)
+  byokSealedKey String?
+  groqSealedKey String?
+  groqConfirmedAt DateTime?
   sealedKey String?
   version String
   stateHash String?
   sealedVerifier String?
   sessionHash String?
   expiresAt DateTime?
+}
+
+model ZipbotProviderDay {
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  provider String
+  day String
+  admitted Int @default(0)
+  blockedUntil DateTime?
+  @@id([ownerId,provider,day])
 }

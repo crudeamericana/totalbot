@@ -27,7 +27,7 @@ export default async function Home() {
           title="ZipBot"
           description={
             freeStarter
-              ? "Your free AI assistant. Create your private ZipBot account, then connect free AI with one sign-in."
+              ? "Your free AI assistant. Create your private ZipBot account, then choose Quick Start, your own key, or local setup."
               : "Your AI assistant, ready to work. Sign in or create an account to get started."
           }
         />

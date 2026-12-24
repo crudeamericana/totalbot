@@ -18,6 +18,14 @@ export default async function SetupPage() {
           description="Start chatting now. Everything else is optional and can wait."
         />
         <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+          <h2 className="text-heading text-ink">Your AI</h2>
+          <p>
+            Quick Start with free AI, use your own key, or run on your own
+            computer.
+          </p>
+          <Button render={<Link href="/model" />}>Choose AI</Button>
+        </section>
+        <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
           <h2 className="text-heading text-ink">1. Say hello</h2>
           <p className="text-body text-ink-secondary">
             Tell ZipBot what you want done. You do not need to create more bots

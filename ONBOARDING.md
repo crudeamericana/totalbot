@@ -70,7 +70,7 @@ does not automatically provide local model inference.
 Choose **free** (the default) in `python setup.py`. The wizard prepares the
 installation; the provider's official account sign-in is still required.
 After creating your ZipBot account, click **Connect free AI**, authorize
-OpenRouter, and return directly to ZipBot. No API key copying and no payment card
+OpenRouter, then optionally connect additional AI providers or choose Do it later to proceed to ZipBot. No API key copying and no payment card
 for the OpenRouter free plan. Separate Vercel/Neon/Redis sign-ins and quotas
 still apply for hosted setup; local mode is also available.
 
@@ -91,3 +91,40 @@ References: https://openrouter.ai/pricing,
 https://openrouter.ai/docs/guides/overview/auth/oauth,
 https://openrouter.ai/docs/cookbook/get-started/free-models-router-playground,
 https://openrouter.ai/docs/guides/routing/provider-selection
+
+### Quick Start, BYOK, Local
+
+After private account creation, choose Quick Start (recommended), BYOK, or
+Local. Quick Start authorizes the free model router, then opens an optional
+capacity screen: Groq can be connected with one account-owned key (validated
+using its read-only model list, no inference at connection time). Choose
+**Do it later** to start immediately. Cloudflare is listed as unavailable
+until we can validate its free plan safely.
+
+Groq users explicitly confirm the account is on the non-billing Free plan
+and accept its data handling; the public API cannot attest the billing tier.
+Reconfirm every 30 days and disconnect before upgrading. ZipBot caps Groq
+at 100 model requests per owner per UTC day, pins GPT-OSS 20B on-demand,
+and permits only local function tools. No paid or provider-hosted tools,
+auto-upgrade, duplicate accounts, or automatic replay. The router selects
+one eligible model for each turn: OpenRouter first, Groq when OpenRouter's
+app allowance or provider cooldown blocks it. A partial or ambiguous turn
+is never replayed on a different provider. A 429 pauses that provider until
+its retry cooldown; 402 pauses through the day. A new task can use another
+authorized provider. Zip Usage reflects app-admitted work, with measured
+per-provider counters in details, not actual vendor balances.
+
+BYOK accepts an explicitly supplied, encrypted owner Vercel AI Gateway key
+and uses the default GPT-5 mini model, subject to that user's provider
+charges. Local currently means local ZipBot hosting/worker, not in-process
+model inference; choose OpenRouter or BYOK while self-hosted. The installer
+uses local Postgres and Redis or existing dedicated services.
+
+Provider eligibility is checked before adding an adapter. On Dec 24, 2026,
+the documented Pollinations catalog query
+`/text/models?free=true&source=official&capabilities=tool_calling&agent=false`
+returned no models. The only official zero-price text entry lacked tools,
+and the only tool-capable zero-price entry was community-hosted. ZipBot does
+not connect a personal assistant's data to that unverified endpoint.
+Pollinations is marked unavailable until a suitable official model and a
+verifiably Quest-only credential exist. No card/signup request is shown.
