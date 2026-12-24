@@ -196,13 +196,12 @@ describe("prune", () => {
     });
   });
 
-  it("leaves no cli reference in the app's root configs and CI, and drops the prune-matrix workflow", async () => {
+  it("leaves no cli reference in root configs and preserves the workflow-free Totalbot template", async () => {
     const root = copyFixture();
     const copied = [
       "knip.jsonc",
       "vitest.config.ts",
       ".oxlintrc.json",
-      ".github/workflows/ci.yml",
     ];
     for (const file of copied) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -214,6 +213,7 @@ describe("prune", () => {
     expect(existsSync(join(root, ".github/workflows/prune-matrix.yml"))).toBe(
       false,
     );
+    expect(existsSync(join(root, ".github/workflows/ci.yml"))).toBe(false);
     for (const file of copied) {
       expect(read(root, file), file).not.toMatch(/\bcli\b/);
     }

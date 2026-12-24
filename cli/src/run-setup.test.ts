@@ -262,7 +262,7 @@ describe("runSetup", () => {
     expect(seen).toEqual(["continue", "create"]);
   });
 
-  it("defaults the template to the CLI version and rejects a ref with ..", async () => {
+  it("defaults to the Totalbot main template and rejects a ref with ..", async () => {
     const seen: string[] = [];
     await run(
       create(tempDir()),
@@ -272,7 +272,7 @@ describe("runSetup", () => {
         },
       }),
     );
-    expect(seen).toEqual([expect.stringMatching(/^v\d+\.\d+\.\d+/)]);
+    expect(seen).toEqual(["main"]);
 
     const calls: string[] = [];
     const error = await run(
