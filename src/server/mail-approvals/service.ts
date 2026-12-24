@@ -10,7 +10,11 @@ import {
 import { unseal } from "~/server/agent-mail/vault";
 import { payload, proposal } from "./contract";
 import type { z } from "zod";
-export class MailDenied extends Error {}
+export class MailDenied extends Error {
+  constructor(message = "This mail request is not authorized.") {
+    super(message);
+  }
+}
 type Bot = { id: string; ownerId: string };
 type Bound = {
   ownerId: string;
@@ -106,7 +110,10 @@ export async function proposeMail(
     const inbox = await tx.zipbotAgentMail.findUnique({
       where: { ownerId: bot.ownerId },
     });
-    if (!inbox) throw new MailDenied();
+    if (!inbox)
+      throw new MailDenied(
+        "Connect your dedicated inbox in Account → Agent email first.",
+      );
     let p: z.infer<typeof payload> =
       input.op === "detail"
         ? { op: "detail", messageId: input.messageId, from: "", subject: "" }
@@ -131,7 +138,10 @@ export async function proposeMail(
             : [],
         )
         .find((m) => m.message_id === input.messageId);
-      if (!listed) throw new MailDenied();
+      if (!listed)
+        throw new MailDenied(
+          "First approve a recent-mail list, then choose one message.",
+        );
       p = {
         op: "detail",
         messageId: input.messageId,
@@ -145,7 +155,9 @@ export async function proposeMail(
         !inbox.sendSealedKey ||
         !inbox.allowedRecipients.includes(p.draft.to))
     )
-      throw new MailDenied();
+      throw new MailDenied(
+        "Enable sending in Agent email and add this exact recipient to your approved list first.",
+      );
     const binding = {
       ownerId: bot.ownerId,
       botId: bot.id,
@@ -164,7 +176,6 @@ export async function proposeMail(
       const recent = await tx.zipbotMailAction.findMany({
         where: {
           ownerId: bot.ownerId,
-          email: inbox.email,
           sendVersion: { not: null },
           state: {
             in: ["waiting_approval", "running", "succeeded", "unconfirmed"],
@@ -350,7 +361,12 @@ export async function decideMail(
         const data = messageDetail.parse(
           await provider.detail(inbox.inboxId, key, p.messageId),
         );
-        if (data.inbox_id !== inbox.inboxId || data.message_id !== p.messageId)
+        if (
+          data.inbox_id !== inbox.inboxId ||
+          data.message_id !== p.messageId ||
+          data.from !== p.from ||
+          (data.subject ?? "(No subject)") !== p.subject
+        )
           throw new MailDenied();
         const text = data.extracted_text ?? data.text ?? "";
         result = {

@@ -150,6 +150,24 @@ describe("scoped mail approval dispatch", () => {
       (await listMail(t.db, "alpha")).find((r) => r.id === read.id)?.result,
     ).toBeNull();
   });
+  it("does not disclose a message whose sender/subject changed after the owner selected it", async () => {
+    const list = await proposeMail(t.db, bot, "bot-a-1", { op: "list" });
+    await decide(list);
+    const read = await proposeMail(t.db, bot, "bot-a-2", {
+      op: "detail",
+      messageId: message.message_id,
+    });
+    p.detail = vi.fn(async () => ({
+      ...message,
+      from: "other@example.test",
+      extracted_text: "PRIVATE UNEXPECTED",
+    }));
+    expect(await decide(read)).toEqual({ state: "failed" });
+    expect(await getMail(t.db, bot, read.id)).toMatchObject({
+      state: "failed",
+      result: null,
+    });
+  });
   it("requires sending key and explicit recipient; exact approve once, stable idempotency", async () => {
     await expect(
       proposeMail(t.db, bot, "bot-a-1", { op: "send", draft }),

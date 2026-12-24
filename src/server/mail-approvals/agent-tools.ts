@@ -3,7 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { PrismaClient } from "~/generated/prisma/client";
 import { actionId, proposal } from "./contract";
-import { getMail, proposeMail } from "./service";
+import { getMail, proposeMail, MailDenied } from "./service";
 export const mailTools = (
   db: PrismaClient,
   bot: { id: string; ownerId: string },
@@ -16,11 +16,13 @@ export const mailTools = (
     execute: async (raw) => {
       try {
         return await proposeMail(db, bot, runId, raw);
-      } catch {
+      } catch (e) {
         return {
           state: "unavailable",
           message:
-            "Connect AgentMail, enable sending for the intended recipient if needed, or approve a recent-mail list first. No message was sent.",
+            e instanceof MailDenied
+              ? e.message
+              : "Mail request could not be prepared. Try again later. Nothing was sent.",
         };
       }
     },

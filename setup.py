@@ -128,6 +128,48 @@ def local_preflight():
     if pnpm_version!="12.29.0":
         raise ValueError("Use the pinned pnpm 12.29.0 from https://pnpm.io/installation, then rerun setup.")
 
+def local_runtime_env(managed_urls=None):
+    # Prisma gives DATABASE_URL_UNPOOLED precedence and Next loads .env.local.
+    # Do not let an ambient production URL or an unreviewed override redirect migrations.
+    override=ROOT/".env.local"
+    if override.exists() or override.is_symlink():
+        raise ValueError("An existing .env.local may override this install. Verify and consolidate its settings in the private .env before starting; no migration attempted.")
+    private=local_stack.private_read(ROOT/".env")
+    requested={}
+    names={"DATABASE_URL","DATABASE_URL_UNPOOLED","REDIS_URL","BETTER_AUTH_URL","BETTER_AUTH_SECRET","AI_GATEWAY_API_KEY","COMPOSIO_API_KEY"}
+    for line in private.splitlines():
+        text=line.strip()
+        if not text or text.startswith("#") or "=" not in text:continue
+        name,value=text.split("=",1)
+        if name not in names:continue
+        if name in requested:raise ValueError(f"Duplicate {name}; verify .env before migration")
+        if value.startswith('"') and value.endswith('"') or value.startswith("'") and value.endswith("'"):
+            value=value[1:-1]
+        if not value or "\x00" in value or "\n" in value:raise ValueError(f"Invalid {name}")
+        requested[name]=value
+    for name,schemes in (("DATABASE_URL",("postgres","postgresql")),("REDIS_URL",("redis","rediss"))):
+        parsed=urlparse(requested.get(name,""))
+        if parsed.scheme not in schemes or not parsed.hostname:raise ValueError(f"Missing or invalid {name} in private .env")
+    if managed_urls:
+        if (requested["DATABASE_URL"],requested["REDIS_URL"])!=managed_urls or requested.get("DATABASE_URL_UNPOOLED",managed_urls[0])!=managed_urls[0]:
+            raise ValueError("Managed stores do not match the selected database; no migration attempted.")
+        requested["DATABASE_URL_UNPOOLED"]=managed_urls[0]
+    elif "DATABASE_URL_UNPOOLED" in requested:
+        explicit=urlparse(requested["DATABASE_URL_UNPOOLED"])
+        if explicit.scheme not in ("postgres","postgresql") or not explicit.hostname:raise ValueError("Invalid unpooled database URL")
+        if requested["DATABASE_URL_UNPOOLED"]!=requested["DATABASE_URL"] and not confirm("Your private .env specifies a separate direct migration database. Confirm it belongs to this same dedicated ZipBot database"):
+            raise ValueError("Migration cancelled")
+    if not requested.get("AI_GATEWAY_API_KEY"):
+        raise ValueError("Local setup needs your private AI_GATEWAY_API_KEY in .env: https://vercel.com/ai-gateway")
+    if len(requested.get("BETTER_AUTH_SECRET",""))<32:
+        raise ValueError("Local .env needs a private BETTER_AUTH_SECRET of at least 32 characters")
+    if requested.get("BETTER_AUTH_URL")!="http://localhost:3000":
+        raise ValueError("Local .env must use BETTER_AUTH_URL=http://localhost:3000")
+    child={k:v for k,v in os.environ.items() if k not in names and k not in {"VERCEL","NODE_ENV"} and not k.startswith("VERCEL_")}
+    child.update(requested)
+    child["ZIPBOT_LOCAL_WEB_ONLY"]="1"
+    return child
+
 def local():
     local_preflight()
     if not confirm("Start ZipBot on this computer? The wizard will install locked dependencies and migrate only its selected database"):
@@ -135,24 +177,28 @@ def local():
     stack_exists=(ROOT/local_stack.FILE).exists() or (ROOT/local_stack.FILE).is_symlink()
     existing_env=(ROOT/".env").exists() or (ROOT/".env").is_symlink()
     mode="docker" if stack_exists else "existing" if existing_env else ask("Local storage: docker (set up for me) or existing (my database and Redis)", "docker" if shutil.which("docker") else "existing")
+    managed_urls=None
     if mode=="docker":
         need("docker","https://docs.docker.com/get-docker/ (install and start Docker with Compose)")
         local_stack.check_docker(run,ROOT)
         if not confirm("Start ZipBot's own local Postgres and Redis containers? Images will download once; data stays in dedicated volumes on this computer"):
             return
         values=local_stack.config(ROOT)
-        local_env(local_stack.urls(values))
+        managed_urls=local_stack.urls(values)
+        local_env(managed_urls)
+        runtime=local_runtime_env(managed_urls)
         local_stack.start(ROOT,values,run)
     elif mode=="existing":
         local_env()
+        runtime=local_runtime_env()
     else:
         raise ValueError("Choose docker or existing")
     run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"])
     run(["pnpm", "--filter", "open-bot-avatar", "build"])
     run(["pnpm", "exec", "prisma", "generate"])
-    run(["pnpm", "exec", "prisma", "migrate", "deploy"])
+    run(["pnpm", "exec", "prisma", "migrate", "deploy"],env=runtime)
     print("Local control plane: http://localhost:3000. Open it and create your account; click Start ZipBot. Optional worker: python setup.py --worker-only.")
-    run(["pnpm", "dev", "--hostname", "127.0.0.1"], env={**os.environ, "ZIPBOT_LOCAL_WEB_ONLY": "1"})
+    run(["pnpm", "dev", "--hostname", "127.0.0.1"], env=runtime)
 
 def stop_local():
     path=ROOT/local_stack.FILE

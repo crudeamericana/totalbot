@@ -126,7 +126,12 @@ describe("buildProjectEnv", () => {
       Object.keys(env)
         .filter((key) => !required.includes(key))
         .sort(),
-    ).toEqual(["BOTSTACK_DEFAULT_MODEL"]);
+    ).toEqual(["BOTSTACK_DEFAULT_MODEL", "COMPOSIO_API_KEY"]);
+  });
+
+  it("can omit the optional Composio key when no apps are configured", () => {
+    const env = buildProjectEnv({ ...input, keys: {} });
+    expect(env).not.toHaveProperty("COMPOSIO_API_KEY");
   });
 
   it("maps each input to its variable", () => {

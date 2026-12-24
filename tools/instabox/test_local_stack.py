@@ -62,7 +62,7 @@ class LocalStack(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"remote daemons"):
                 local_stack.check_docker(run,ROOT)
     def test_existing_env_local_dev_builds_avatar_before_migration(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)),patch.object(wizard,"local_preflight"),patch.object(wizard,"confirm",return_value=True),patch.object(wizard,"ask",return_value="existing"),patch.object(wizard,"local_env") as env,patch.object(wizard,"run") as run:
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)),patch.object(wizard,"local_preflight"),patch.object(wizard,"confirm",return_value=True),patch.object(wizard,"ask",return_value="existing"),patch.object(wizard,"local_env") as env,patch.object(wizard,"local_runtime_env",return_value={"DATABASE_URL":"fixture","ZIPBOT_LOCAL_WEB_ONLY":"1"}),patch.object(wizard,"run") as run:
             wizard.local()
             env.assert_called_once_with()
             commands=[x.args[0] for x in run.call_args_list]
@@ -81,3 +81,22 @@ class LocalStack(unittest.TestCase):
         with patch.object(wizard,"need"),patch.object(wizard,"run",side_effect=["v26.15.0","11.25.0"]):
             with self.assertRaisesRegex(ValueError,"12.29.0"):
                 wizard.local_preflight()
+
+
+    def test_migration_uses_selected_env_not_ambient_remote_database(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            values=local_stack.config(root)
+            db,redis=local_stack.urls(values)
+            path=root/".env";path.write_text(f'DATABASE_URL="{db}"\nREDIS_URL="{redis}"\nBETTER_AUTH_URL="http://localhost:3000"\nBETTER_AUTH_SECRET="fixture-test-only-long-secret-123456789"\nAI_GATEWAY_API_KEY="fixture-gateway"\n');path.chmod(0o600)
+            with patch.object(wizard,"ROOT",root),patch.dict(os.environ,{"DATABASE_URL":"postgresql://wrong/production","DATABASE_URL_UNPOOLED":"postgresql://wrong/production","REDIS_URL":"redis://wrong"},clear=False):
+                child=wizard.local_runtime_env((db,redis))
+                self.assertEqual(child["DATABASE_URL"],db)
+                self.assertEqual(child["DATABASE_URL_UNPOOLED"],db)
+                self.assertEqual(child["REDIS_URL"],redis)
+            path.write_text(f'DATABASE_URL="{db}"\nDATABASE_URL_UNPOOLED="postgresql://wrong/production"\nREDIS_URL="{redis}"\n')
+            with patch.object(wizard,"ROOT",root),self.assertRaisesRegex(ValueError,"do not match"):
+                wizard.local_runtime_env((db,redis))
+            (root/".env.local").write_text("DATABASE_URL=postgresql://wrong/production")
+            with patch.object(wizard,"ROOT",root),self.assertRaisesRegex(ValueError,"may override"):
+                wizard.local_runtime_env((db,redis))
