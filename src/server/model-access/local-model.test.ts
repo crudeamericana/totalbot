@@ -231,6 +231,8 @@ describe("on-device local model dispatch", () => {
     fixtures.env.VERCEL = undefined;
     fixtures.env.DATABASE_URL = "postgres://remote.example/db";
     expect(() => localLanguageModel(transport)).toThrow();
+    fixtures.env.DATABASE_URL = "postgres://localhost/db?host=remote.example";
+    expect(() => localLanguageModel(transport)).toThrow();
     expect(transport).not.toHaveBeenCalled();
   });
 

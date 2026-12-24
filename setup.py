@@ -232,8 +232,11 @@ def local_runtime_env(managed_urls=None, model_override=None):
     if requested.get("ZIPBOT_MODEL_MODE")=="ollama_local":
         # Local inference must not silently store chats in a hosted database.
         for name in ("DATABASE_URL","DATABASE_URL_UNPOOLED","REDIS_URL"):
-            if name in requested and urlparse(requested[name]).hostname not in ("localhost","127.0.0.1","::1"):
-                raise ValueError("Local AI needs local Postgres and Redis. Choose Docker or your own loopback-only stores; no migration attempted.")
+            if name in requested:
+                value=requested[name]
+                parsed=urlparse(value)
+                if parsed.hostname not in ("localhost","127.0.0.1","::1") or any(c in value for c in "?#") or any(c.isspace() or ord(c)<32 for c in value):
+                    raise ValueError("Local AI needs plain local Postgres and Redis URLs without query or fragment options. Choose Docker or your own loopback-only stores; no migration attempted.")
         requested.pop("AI_GATEWAY_API_KEY",None)
     if requested.get("ZIPBOT_MODEL_MODE") not in ("openrouter_free","ollama_local") and not requested.get("AI_GATEWAY_API_KEY"):
         raise ValueError("Local setup needs your private AI_GATEWAY_API_KEY in .env: https://vercel.com/ai-gateway")

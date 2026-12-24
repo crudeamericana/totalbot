@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig } from "prisma/config";
+import { isLocalStoreUrl } from "./src/shared/local-store-url.js";
 
 // The Prisma CLI does not read env files itself; Vercel and CI set the variables directly.
 for (const file of [".env.local", ".env"]) {
@@ -17,6 +18,14 @@ export default defineConfig({
       if (!url) {
         throw new Error(
           "DATABASE_URL is required, for example postgres://user:password@localhost:5432/botstack",
+        );
+      }
+      if (
+        process.env.ZIPBOT_MODEL_MODE === "ollama_local" &&
+        !isLocalStoreUrl(url)
+      ) {
+        throw new Error(
+          "On-device AI requires a plain loopback-only migration database URL.",
         );
       }
       return url;

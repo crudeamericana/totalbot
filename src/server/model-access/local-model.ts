@@ -3,6 +3,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { env } from "~/env";
 import { BotstackError } from "~/server/errors";
 import catalog from "~/shared/local-models.json";
+import { isLocalStoreUrl } from "~/shared/local-store-url.js";
 
 const LOCAL_ORIGIN = "http://127.0.0.1:11435";
 const CHAT = LOCAL_ORIGIN + "/v1/chat/completions";
@@ -38,9 +39,7 @@ function currentModel(): CatalogEntry {
   )
     throw new LocalModelError();
   for (const value of [env.DATABASE_URL, env.REDIS_URL]) {
-    const host = value ? new URL(value).hostname : "";
-    if (!["localhost", "127.0.0.1", "[::1]"].includes(host))
-      throw new LocalModelError();
+    if (!isLocalStoreUrl(value)) throw new LocalModelError();
   }
   return entry;
 }
