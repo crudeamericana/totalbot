@@ -317,6 +317,10 @@ export const defaultSteps: StepTable = {
       prompt: ctx.prompt,
       log,
       yes: ctx.args.yes,
+      allowSkipComposio: !earlier(
+        ctx.answers,
+        "preflight",
+      ).selection.channels.includes("slack"),
     });
     // Optional BYOK uses the official AI Gateway key, not a consumer subscription.
     const gatewayKey = ctx.env.AI_GATEWAY_API_KEY?.trim();

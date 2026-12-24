@@ -114,6 +114,13 @@ class Onboarding(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"not private"):
                 wizard.local_env()
 
+    def test_local_chat_skips_optional_composio_key(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)), patch.object(wizard.getpass,"getpass",side_effect=["postgres://user:fixture@localhost:5432/test","redis://localhost:6379","","fixture-gateway"]):
+            wizard.local_env()
+            contents=(Path(tmp)/".env").read_text()
+            self.assertNotIn("COMPOSIO_API_KEY",contents)
+            self.assertIn('AI_GATEWAY_API_KEY="fixture-gateway"',contents)
+
     def test_interrupted_keys_step_can_choose_again(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"need"), patch.object(wizard,"confirm",return_value=True), patch.object(wizard,"ask",return_value="gateway") as ask, patch.object(wizard,"run"):
             target=Path(tmp)

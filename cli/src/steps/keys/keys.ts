@@ -28,11 +28,12 @@ export async function collectKeys(input: {
   prompt: PromptFn;
   log: KeysLog;
   yes: boolean;
+  allowSkipComposio?: boolean;
   open?: (url: string) => void;
 }): Promise<Record<string, string>> {
   const { env, prompt, log } = input;
 
-  async function collectOne(spec: KeySpec): Promise<string> {
+  async function collectOne(spec: KeySpec): Promise<string | undefined> {
     const fromEnv = (env[spec.env] ?? "").trim();
     const saved = (input.saved?.[spec.env] ?? "").trim();
     async function reuseSaved(): Promise<KeyVerdict | undefined> {
@@ -58,6 +59,7 @@ export async function collectKeys(input: {
       if (fromEnv === "") {
         const reused = await reuseSaved();
         if (reused?.ok === true) return saved;
+        if (input.allowSkipComposio) return undefined;
         throw failed(
           reused === undefined
             ? `${spec.env} is not set.`
@@ -79,12 +81,18 @@ export async function collectKeys(input: {
 
     log.info(`Get your ${spec.label} at ${spec.link}`);
     const choice = await prompt.select({
-      message: `Open ${spec.link} to get your ${spec.label}?`,
+      message: input.allowSkipComposio
+        ? "Connect apps now, or skip and start chatting?"
+        : `Open ${spec.link} to get your ${spec.label}?`,
       options: [
+        ...(input.allowSkipComposio
+          ? [{ value: "later", label: "Skip for now (recommended)" } as const]
+          : []),
         { value: "open", label: "Open it in my browser" },
         { value: "skip", label: "I have it already" },
       ],
     });
+    if (choice === "later") return undefined;
     if (choice === "open") (input.open ?? openBrowser)(spec.link);
     async function ask(attempt: number): Promise<string> {
       const value = (
@@ -105,6 +113,9 @@ export async function collectKeys(input: {
   }
 
   const collected: Record<string, string> = {};
-  for (const spec of setupKeys) collected[spec.env] = await collectOne(spec);
+  for (const spec of setupKeys) {
+    const value = await collectOne(spec);
+    if (value !== undefined) collected[spec.env] = value;
+  }
   return collected;
 }

@@ -29,15 +29,9 @@ const serverSchema = {
     error:
       "BETTER_AUTH_URL must be the app's public URL, for example http://localhost:3000",
   }),
-  COMPOSIO_API_KEY: z
-    .string({
-      error:
-        "COMPOSIO_API_KEY is required, for example the key from your Composio dashboard",
-    })
-    .min(1, {
-      error:
-        "COMPOSIO_API_KEY is required, for example the key from your Composio dashboard",
-    }),
+  // Plain chat and file jobs do not use Composio. A configured connection is explicitly optional.
+  COMPOSIO_API_KEY: z.string().min(1).optional(),
+  ZIPBOT_LOCAL_WEB_ONLY: z.enum(["1"]).optional(),
   // Required unless on Vercel or VERCEL_OIDC_TOKEN is set, checked in createFinalSchema.
   AI_GATEWAY_API_KEY: z
     .string()
@@ -102,6 +96,7 @@ export function createBotstackEnv(runtimeEnv, options = {}) {
       BETTER_AUTH_SECRET: runtimeEnv.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: runtimeEnv.BETTER_AUTH_URL,
       COMPOSIO_API_KEY: runtimeEnv.COMPOSIO_API_KEY,
+      ZIPBOT_LOCAL_WEB_ONLY: runtimeEnv.ZIPBOT_LOCAL_WEB_ONLY,
       AI_GATEWAY_API_KEY: runtimeEnv.AI_GATEWAY_API_KEY,
       VERCEL_OIDC_TOKEN: runtimeEnv.VERCEL_OIDC_TOKEN,
       VERCEL: runtimeEnv.VERCEL,
@@ -144,6 +139,7 @@ export const env = createBotstackEnv(
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
     COMPOSIO_API_KEY: process.env.COMPOSIO_API_KEY,
+    ZIPBOT_LOCAL_WEB_ONLY: process.env.ZIPBOT_LOCAL_WEB_ONLY,
     AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
     VERCEL_OIDC_TOKEN: process.env.VERCEL_OIDC_TOKEN,
     VERCEL: process.env.VERCEL,

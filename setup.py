@@ -96,11 +96,13 @@ def local_env():
     values = {
         "DATABASE_URL": getpass.getpass("Dedicated Postgres URL: "),
         "REDIS_URL": getpass.getpass("Redis TCP URL: "),
-        "COMPOSIO_API_KEY": getpass.getpass("Composio API key (required by upstream): "),
+        "COMPOSIO_API_KEY": getpass.getpass("Composio key (optional; press Enter to skip apps): "),
         "AI_GATEWAY_API_KEY": getpass.getpass("Your Vercel AI Gateway API key: "),
         "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
         "BETTER_AUTH_URL": "http://localhost:3000"
     }
+    if not values["COMPOSIO_API_KEY"]:
+        del values["COMPOSIO_API_KEY"]
     for key, value in values.items():
         if not value or any(c in value for c in '\n\r"\\$'):
             raise ValueError(f"Missing or unsafe {key}; configure .env privately and retry")
@@ -123,7 +125,7 @@ def local():
     run(["pnpm", "exec", "prisma", "generate"])
     run(["pnpm", "exec", "prisma", "migrate", "deploy"])
     print("Local control plane: http://localhost:3000. In another terminal, run python setup.py --worker-only, choose local.")
-    run(["pnpm", "dev", "--hostname", "127.0.0.1"])
+    run(["pnpm", "dev", "--hostname", "127.0.0.1"], env={**os.environ, "ZIPBOT_LOCAL_WEB_ONLY": "1"})
 
 def pick_machine(default="NEW"):
     run(["instabox", "ls"])
