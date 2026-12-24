@@ -1,4 +1,5 @@
 import "server-only";
+import { reserveWorkInLockedTransaction } from "~/server/usage/service";
 import { createHash, randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "~/generated/prisma/client";
 import type { MailDispatchProvider } from "~/server/agent-mail/provider";
@@ -315,6 +316,7 @@ export async function decideMail(
       })) >= 10
     )
       throw new MailDenied();
+    await reserveWorkInLockedTransaction(tx,ownerId,now);
     await tx.zipbotMailAction.update({
       where: { id },
       data: {

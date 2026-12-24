@@ -1,3 +1,4 @@
+import { DailyUsageLimitError } from "~/server/usage/service";
 import { auth } from "~/server/better-auth";
 import { db } from "~/server/db";
 import { readComputerBody } from "~/server/computer/body";
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
       ),
     );
   } catch (e) {
+    if (e instanceof DailyUsageLimitError) return send({error:e.userMessage},429);
     return send(
       { error: "App request rejected. Refresh before trying again." },
       e instanceof Denied ? 403 : 500,

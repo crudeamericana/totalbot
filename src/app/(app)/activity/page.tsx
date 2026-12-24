@@ -33,7 +33,7 @@ export default async function ActivityPage() {
           description="See what ZipBot is doing, what needs your approval, and what's scheduled next."
         />
         <Link href="/usage" className="underline">
-          Usage limits
+          Zip Usage
         </Link>
         <section className="space-y-3 rounded-xl border border-line p-4">
           <h2 className="font-semibold">Needs your attention</h2>

@@ -258,7 +258,7 @@ describe("runBotTurn", () => {
     expect(model.doStreamCalls).toHaveLength(1);
     expect((await usageStatus(db, ownerId)).admitted).toBe(1);
     expect(await turn.failureMessage).toContain(
-      "Daily model-call limit reached",
+      "Zip Usage is full",
     );
   });
 

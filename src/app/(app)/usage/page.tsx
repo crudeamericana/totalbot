@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-type Usage = { dailyLimit: number; admitted: number; resetAt: string };
+type Usage = { dailyLimit: number; admitted: number; resetAt: string; mode: "default" | "byok" | "local" };
 async function call(data: Record<string, unknown>) {
   const r = await fetch("/api/usage/owner", {
     method: "POST",
@@ -49,29 +49,24 @@ export default function UsagePage() {
   }
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-5">
-      <h1 className="text-2xl font-semibold">Usage limits</h1>
-      <p>
-        Limit the number of model calls ZipBot may start each day, including
-        scheduled work and specialist second opinions.
-      </p>
+      <h1 className="text-2xl font-semibold">Zip Usage</h1>
       {error && <p role="alert">{error}</p>}
       {usage ? (
         <section className="space-y-4 rounded-xl border border-line p-4">
-          <h2 className="font-semibold">
-            {usage.admitted} of {usage.dailyLimit} calls reserved today
+          <p className="text-sm text-ink-tertiary">{usage.mode === "default" ? "Default allowance" : usage.mode === "local" ? "Your local setup · safety allowance" : "Your API key · safety allowance"}</p>
+          <h2 className="text-3xl font-semibold">
+            {Math.min(100, Math.round(usage.admitted * 100 / usage.dailyLimit))}% used
           </h2>
-          <progress
-            max={usage.dailyLimit}
-            value={Math.min(usage.admitted, usage.dailyLimit)}
-            className="w-full"
-          />
-          <p>
-            {Math.max(0, usage.dailyLimit - usage.admitted)} remaining. Resets{" "}
-            {new Date(usage.resetAt).toLocaleString()} (midnight UTC).
-          </p>
-          <form className="space-y-2" onSubmit={save}>
+          <progress aria-label="Zip Usage" max={usage.dailyLimit} value={Math.min(usage.admitted, usage.dailyLimit)} className="w-full" />
+          <p>Resets {new Date(usage.resetAt).toLocaleString(undefined, {dateStyle:"medium",timeStyle:"short"})}.</p>
+          {usage.admitted >= usage.dailyLimit ? <p role="status">You've reached today's allowance. New work pauses until the reset. You can still read, cancel, or manage existing work.</p> : usage.admitted / usage.dailyLimit >= 0.8 ? <p>You're getting close to today's allowance.</p> : <p>You're good to go.</p>}
+          <details className="space-y-3 rounded-lg border border-line p-3">
+            <summary className="cursor-pointer">About your usage</summary>
+            <p>{usage.admitted} of {usage.dailyLimit} work steps reserved. A task may use multiple steps. Model calls, approved email/app actions, computer jobs and wakes share this allowance. Cancelled approvals do not use it.</p>
+            <p>This is a ZipBot safety allowance, not your provider's credit balance or dollar spending limit. Provider plan quotas and actual charges remain separate; ZipBot never upgrades your plan.</p>
+          {usage.mode !== "default" && <form className="space-y-2" onSubmit={save}>
             <label className="block">
-              Daily model-call limit (1–1,000)
+              Daily safety allowance (1–1,000)
               <input
                 className="mt-1 block w-full rounded-md border border-line p-2"
                 type="number"
@@ -89,7 +84,8 @@ export default function UsagePage() {
             >
               {busy ? "Saving…" : "Save limit"}
             </button>
-          </form>
+          </form>}
+          </details>
           <button
             className="underline"
             onClick={() => void refresh()}
@@ -97,12 +93,6 @@ export default function UsagePage() {
           >
             Refresh usage
           </button>
-          <p className="text-sm">
-            This counts admitted model requests, including failed or stopped
-            work, not tokens, completed tasks, or dollars. A task can make
-            several model calls. Your provider's charges and quotas are
-            separate; this is not a dollar spending cap.
-          </p>
         </section>
       ) : (
         <p>Loading…</p>

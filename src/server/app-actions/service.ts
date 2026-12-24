@@ -1,4 +1,5 @@
 import "server-only";
+import { reserveWorkInLockedTransaction } from "~/server/usage/service";
 import { createHash, randomUUID } from "node:crypto";
 import type { PrismaClient, Prisma } from "~/generated/prisma/client";
 import { endpoint, fields, labelsResponse, request } from "./contract";
@@ -195,6 +196,7 @@ export const approve = async (
       });
       return null;
     }
+    await reserveWorkInLockedTransaction(tx,ownerId,now);
     await tx.zipbotAppAction.update({
       where: { id },
       data: {

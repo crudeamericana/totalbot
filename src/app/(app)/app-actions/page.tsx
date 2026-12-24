@@ -21,6 +21,7 @@ const call = async (data: Record<string, unknown>) => {
     body: JSON.stringify(data),
     cache: "no-store",
   });
+  if (res.status===429) throw new Error("ZIP_USAGE_FULL");
   if (!res.ok) throw Error("Request rejected");
   return res.json() as Promise<unknown>;
 };
@@ -53,8 +54,8 @@ export default function AppApprovals() {
         approved,
       });
       await refresh();
-    } catch {
-      setError("Request rejected. Refresh before trying again.");
+    } catch (e) {
+      setError(e instanceof Error && e.message==="ZIP_USAGE_FULL" ? "Zip Usage is full today. Wait for the daily reset." : "Request rejected. Refresh before trying again.");
     } finally {
       active.current = false;
       setBusy(false);

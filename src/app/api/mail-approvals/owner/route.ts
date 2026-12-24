@@ -1,3 +1,4 @@
+import { DailyUsageLimitError } from "~/server/usage/service";
 import { auth } from "~/server/better-auth";
 import { db } from "~/server/db";
 import { env } from "~/env";
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
           ),
     );
   } catch (e) {
+    if (e instanceof DailyUsageLimitError) return send({error:e.userMessage},429);
     return send(
       { error: "Mail request rejected. Check inbox settings or refresh." },
       e instanceof MailDenied ? 403 : 500,
