@@ -45,6 +45,7 @@ describe("signInFormInput", () => {
         password: "short",
       }),
     ).toEqual([
+      { path: "setupCode", message: "Enter the private setup code from your ZipBot installer." },
       { path: "name", message: "Enter your name." },
       { path: "password", message: "Use at least 8 characters." },
     ]);
@@ -57,6 +58,7 @@ describe("signInFormInput", () => {
         name: "Ada",
         email: "ada@example.com",
         password: "a-long-enough-password",
+        setupCode: "fixture".padEnd(43,"x"),
       }),
     ).toEqual([]);
   });

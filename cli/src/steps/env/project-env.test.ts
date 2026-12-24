@@ -34,6 +34,7 @@ vi.mock("../../clis/machine.ts", async () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   cleanTempDirs();
 });
 
@@ -190,6 +191,13 @@ const upserts = (calls: Call[]) =>
     }));
 
 describe("setProjectEnv", () => {
+  it("writes the wizard's setup code as sensitive and never replaces an existing code", async () => {
+    vi.stubEnv("ZIPBOT_SIGNUP_CODE","fixture".padEnd(43,"x"));
+    const first=await run([]);
+    expect(upserts(first.calls).find(c=>c.body.key==="ZIPBOT_SIGNUP_CODE")?.body).toMatchObject({type:"sensitive",value:"fixture".padEnd(43,"x")});
+    const second=await run([envEntry("ZIPBOT_SIGNUP_CODE","",{type:"sensitive"})]);
+    expect(upserts(second.calls).some(c=>c.body.key==="ZIPBOT_SIGNUP_CODE")).toBe(false);
+  });
   it("upserts every variable as encrypted for production and preview, then completes the env step", async () => {
     const { dir, calls, env } = await run([]);
     const posts = upserts(calls);

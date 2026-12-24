@@ -11,6 +11,7 @@ export const signInFormInput = z
       .string()
       .trim()
       .max(100, { error: "Keep your name under 100 characters." }),
+    setupCode: z.string().optional(),
     email: z.email({ error: "Enter an email address, like ada@example.com." }),
     password: z
       .string()
@@ -21,6 +22,13 @@ export const signInFormInput = z
   })
   .superRefine((values, context) => {
     if (values.mode === "signIn") return;
+    if (!values.setupCode || !/^[A-Za-z0-9_-]{32,128}$/.test(values.setupCode)) {
+      context.addIssue({
+        code: "custom",
+        path: ["setupCode"],
+        message: "Enter the private setup code from your ZipBot installer.",
+      });
+    }
     if (values.name.length === 0) {
       context.addIssue({
         code: "custom",

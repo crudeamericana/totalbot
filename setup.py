@@ -47,6 +47,32 @@ def account(box):
         run([box, "login"])
         run([box, "whoami"])
 
+def signup_file(directory):
+    # Separate from the destination repo, so installer state and Git never contain this code.
+    digest=hashlib.sha256(str(directory.resolve()).encode()).hexdigest()[:20]
+    return ROOT / (".env.zipbot-signup-" + digest)
+
+def cloud_signup(directory, completed):
+    path=signup_file(directory)
+    if not path.exists() and not path.is_symlink():
+        if "env" in completed:
+            return None, path
+        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        with os.fdopen(fd,"w") as file:
+            file.write(secrets.token_urlsafe(32)+"\n")
+    value=local_stack.private_read(path).strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}",value):
+        raise ValueError("Invalid private setup code file. Do not overwrite an existing project's code.")
+    return value,path
+
+def show_signup(code,path):
+    if not code:
+        print("New accounts are closed. Existing users can sign in. To enable new accounts configure a random private ZIPBOT_SIGNUP_CODE in your installation and restart/redeploy.")
+        return
+    print(f"Your private setup code is saved in {path}. Keep it secret.")
+    if sys.stdout.isatty():
+        print("Private setup code (enter this on Create account): " + code)
+
 def cloud(directory):
     need("pnpm", "https://pnpm.io/installation")
     need("node", "Node 26.15 or later: https://nodejs.org")
@@ -65,6 +91,10 @@ def cloud(directory):
         try: ref = run(["git", "rev-parse", "HEAD"], capture=True) if (ROOT / ".git").exists() else "main"
         except (subprocess.CalledProcessError, FileNotFoundError): ref = "main"
     child_env = dict(os.environ)
+    child_env.pop("ZIPBOT_SIGNUP_CODE",None)
+    code,code_path=cloud_signup(directory,state.get("completedSteps",[]))
+    if code:
+        child_env["ZIPBOT_SIGNUP_CODE"]=code
     if "keys" not in state.get("completedSteps", []):
         model = ask("Model access: gateway (Vercel built-in) or byok (your Gateway API key)", "gateway")
         if model == "byok":
@@ -84,6 +114,7 @@ def cloud(directory):
                and r["status"] == "created" and r.get("url")]
     if len(matches) != 1:
         raise ValueError("Cannot establish the deployed URL; inspect your Vercel project")
+    show_signup(code,code_path)
     return origin(matches[0]["url"])
 
 def local_env(managed_urls=None):
@@ -101,6 +132,7 @@ def local_env(managed_urls=None):
         "COMPOSIO_API_KEY": getpass.getpass("Composio key (optional; press Enter to skip apps): "),
         "AI_GATEWAY_API_KEY": getpass.getpass("Your Vercel AI Gateway API key: "),
         "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
+        "ZIPBOT_SIGNUP_CODE": secrets.token_urlsafe(32),
         "BETTER_AUTH_URL": "http://localhost:3000"
     }
     if not values["COMPOSIO_API_KEY"]:
@@ -136,7 +168,7 @@ def local_runtime_env(managed_urls=None):
         raise ValueError("An existing .env.local may override this install. Verify and consolidate its settings in the private .env before starting; no migration attempted.")
     private=local_stack.private_read(ROOT/".env")
     requested={}
-    names={"DATABASE_URL","DATABASE_URL_UNPOOLED","REDIS_URL","BETTER_AUTH_URL","BETTER_AUTH_SECRET","AI_GATEWAY_API_KEY","COMPOSIO_API_KEY"}
+    names={"DATABASE_URL","DATABASE_URL_UNPOOLED","REDIS_URL","BETTER_AUTH_URL","BETTER_AUTH_SECRET","AI_GATEWAY_API_KEY","COMPOSIO_API_KEY","ZIPBOT_SIGNUP_CODE"}
     for line in private.splitlines():
         text=line.strip()
         if not text or text.startswith("#") or "=" not in text:continue
@@ -197,6 +229,7 @@ def local():
     run(["pnpm", "--filter", "open-bot-avatar", "build"])
     run(["pnpm", "exec", "prisma", "generate"])
     run(["pnpm", "exec", "prisma", "migrate", "deploy"],env=runtime)
+    show_signup(runtime.get("ZIPBOT_SIGNUP_CODE"),ROOT/".env")
     print("Local control plane: http://localhost:3000. Open it and create your account; click Start ZipBot. Optional worker: python setup.py --worker-only.")
     run(["pnpm", "dev", "--hostname", "127.0.0.1"], env=runtime)
 
