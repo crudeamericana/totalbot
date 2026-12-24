@@ -234,6 +234,8 @@ model User {
   appActions ZipbotAppAction[]
   delegations ZipbotDelegation[]
   agentMail ZipbotAgentMail?
+  usageSettings ZipbotUsageSettings?
+  usageDays ZipbotUsageDay[]
 
   @@unique([email])
   @@map("user")
@@ -426,4 +428,18 @@ model ZipbotAgentMail {
   sealedKey String
   connectedAt DateTime @default(now())
   lastReadAt DateTime?
+}
+
+model ZipbotUsageSettings {
+  ownerId String @id
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  dailyLimit Int
+}
+
+model ZipbotUsageDay {
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  day String
+  admitted Int @default(0)
+  @@id([ownerId, day])
 }

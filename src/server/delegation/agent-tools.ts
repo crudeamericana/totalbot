@@ -3,6 +3,7 @@ import { generateText, tool } from "ai";
 import { createMemoryFiles } from "~/server/memory/memory-files";
 import { memoryFilePath } from "~/server/memory/memory-file-path";
 import { z } from "zod";
+import { reserveModelCall } from "~/server/usage/service";
 import type { AgentDeps } from "~/server/agent/agent-deps";
 import { delegate, delegationInput, specialistList } from "./service";
 export const delegationTools = (
@@ -42,6 +43,7 @@ export const delegationTools = (
             if (!soul.ok) throw Error("Specialist role unavailable");
             const role =
               soul.value?.text.slice(0, 4000) ?? "General second opinion";
+            await reserveModelCall(deps.db, parent.ownerId);
             const answer = await generateText({
               model: deps.model,
               system:

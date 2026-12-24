@@ -32,6 +32,9 @@ export default async function ActivityPage() {
           title="Activity"
           description="See what ZipBot is doing, what needs your approval, and what's scheduled next."
         />
+        <Link href="/usage" className="underline">
+          Usage limits
+        </Link>
         <section className="space-y-3 rounded-xl border border-line p-4">
           <h2 className="font-semibold">Needs your attention</h2>
           {data.filePending + data.appPending === 0 ? (

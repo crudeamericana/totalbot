@@ -1,3 +1,4 @@
+import { reserveModelCall } from "~/server/usage/service";
 import { delegationTools } from "~/server/delegation/agent-tools";
 import { appTools } from "~/server/app-actions/agent-tools";
 import { computerTools } from "~/server/computer/agent-tools";
@@ -88,6 +89,7 @@ export const runBotTurn = async (
     await input.onClaimed?.();
     // The first step is charged here, so a turn over the limit fails before it starts; later steps in prepareStep.
     await agentDeps.enforceRateLimit("model-step", bot.ownerId);
+    await reserveModelCall(db, bot.ownerId);
     const lastMessage = input.messages.at(-1);
     const run = await db.run.create({
       data: { ...runFields, status: "running" },
@@ -202,11 +204,14 @@ export const runBotTurn = async (
     const streamFailure: { message: string | null } = { message: null };
     const agent = new ToolLoopAgent({
       model: agentDeps.model,
+      maxRetries: 0,
       instructions: memory.instructions,
       tools,
       prepareStep: async (step) => {
-        if (step.stepNumber > 0)
+        if (step.stepNumber > 0) {
           await agentDeps.enforceRateLimit("model-step", bot.ownerId);
+          await reserveModelCall(db, bot.ownerId);
+        }
         return memory.prepareStep(step);
       },
       onStart: memory.onStart,
