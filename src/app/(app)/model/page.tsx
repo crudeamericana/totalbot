@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 type ModelStatus = {
-  mode: "free" | "gateway" | "byok";
+  mode: "free" | "gateway" | "byok" | "local";
+  localModel?: string | null;
   connected: boolean;
   openrouterConnected: boolean;
   groqConnected: boolean;
@@ -61,6 +62,29 @@ export default function ModelAccess() {
   }
   const card = "space-y-2 rounded-xl border border-line p-4",
     primary = "block rounded-lg bg-ink px-4 py-2 text-center text-surface";
+  if (status?.mode === "local")
+    return (
+      <main className="mx-auto max-w-xl space-y-4 p-5">
+        <h1 className="text-2xl font-semibold">Your local AI</h1>
+        <p>
+          {status.localModel ?? "Reviewed local model"} ·{" "}
+          {status.connected ? "Ready on this computer" : "Not running"}
+        </p>
+        <p>
+          No model account, card, or cloud inference. Restart the local
+          installer to change models.
+        </p>
+        <Link
+          href={status.connected ? "/" : "/model/local"}
+          className={primary}
+        >
+          {status.connected ? "Start chatting" : "Local setup"}
+        </Link>
+        <Link href="/model/local" className="block underline">
+          Browse local models
+        </Link>
+      </main>
+    );
   return (
     <main className="mx-auto max-w-xl space-y-4 p-5">
       <h1 className="text-2xl font-semibold">How do you want to start?</h1>
@@ -147,9 +171,12 @@ export default function ModelAccess() {
       </section>
       <section className={card}>
         <h2 className="font-semibold">Local</h2>
-        <p>Run ZipBot on your own computer, not a rented cloud computer.</p>
+        <p>
+          Run a downloaded model and ZipBot on your own computer. No model
+          account or card.
+        </p>
         <Link className="block underline" href="/model/local">
-          Set up locally
+          Browse local models
         </Link>
       </section>
       {status?.mode !== "gateway" && status?.gatewayAvailable && (

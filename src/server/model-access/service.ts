@@ -4,6 +4,7 @@ import { z } from "zod";
 import { env } from "~/env";
 import type { PrismaClient } from "~/generated/prisma/client";
 import { seal, unseal } from "~/server/agent-mail/vault";
+import { localConfigured, localModelStatus } from "./local-model";
 import { lockUsageOwner } from "~/server/usage/service";
 import {
   reserveProviderInLockedTransaction,
@@ -37,6 +38,18 @@ export function checkedOrigin(value: string) {
   return u.origin;
 }
 export const status = async (db: PrismaClient, ownerId: string) => {
+  if (localConfigured()) {
+    const local = await localModelStatus();
+    return {
+      mode: "local",
+      connected: local.ready,
+      openrouterConnected: false,
+      groqConnected: false,
+      gatewayAvailable: false,
+      local: true,
+      localModel: local.model,
+    } as const;
+  }
   const row = await db.zipbotModelAccess.findUnique({
     where: { ownerId },
     select: {

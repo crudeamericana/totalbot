@@ -25,6 +25,7 @@ import { TurnStoppedError } from "~/server/agent/errors";
 import { modelInputOf } from "~/server/agent/model-input";
 import { persistMessages } from "~/server/agent/persist-messages";
 import type { RunSource } from "~/server/agent/run-source";
+import { reviewDraftTool } from "~/server/agent/tools/review-draft";
 import { systemPrompt } from "~/server/agent/system-prompt";
 import { log } from "~/server/clients/log";
 import { BotBusyError, NotFoundError } from "~/server/errors";
@@ -154,6 +155,7 @@ export const runBotTurn = async (
           )
         : {},
       bot: {
+        ...(directChat ? { review_draft: reviewDraftTool() } : {}),
         ...(bot.isMain &&
         input.source.kind === "chat" &&
         input.source.channel === "web"

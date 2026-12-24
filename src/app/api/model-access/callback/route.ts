@@ -16,7 +16,11 @@ export async function GET(req: Request) {
         "Referrer-Policy": "no-referrer",
       },
     });
-  if (new URL(req.url).origin !== origin) return result(false);
+  if (
+    env.ZIPBOT_MODEL_MODE === "ollama_local" ||
+    new URL(req.url).origin !== origin
+  )
+    return result(false);
   try {
     const session = await auth.api.getSession({ headers: req.headers });
     if (!session) return result(false);

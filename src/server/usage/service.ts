@@ -11,6 +11,14 @@ export function usageMode(): "default" | "byok" | "local" {
   return "default";
 }
 const allowance = async (db: Prisma.TransactionClient, ownerId: string) => {
+  if (env.ZIPBOT_MODEL_MODE === "ollama_local")
+    return {
+      cap: null,
+      mode: "local" as const,
+      free: false,
+      openrouter: false,
+      groq: false,
+    };
   const row = await db.zipbotModelAccess.findUnique({
     where: { ownerId },
     select: {

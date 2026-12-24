@@ -14,11 +14,14 @@ export default async function Home() {
   if (session) {
     const model = await modelStatus(db, session.user.id);
     if (model.mode === "free" && !model.connected) redirect("/model");
+    if (model.mode === "local" && !model.connected) redirect("/model/local");
     const mainBot = await findMainBot(db, session.user.id);
     redirect(mainBot === null ? "/bots/new" : `/bots/${mainBot.id}`);
   }
 
-  const freeStarter = env.ZIPBOT_MODEL_MODE === "openrouter_free";
+  const freeStarter =
+    env.ZIPBOT_MODEL_MODE === "openrouter_free" ||
+    env.ZIPBOT_MODEL_MODE === "ollama_local";
   return (
     <main className="flex min-h-dvh flex-col justify-center">
       <Page width="narrow">

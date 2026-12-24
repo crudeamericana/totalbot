@@ -2,6 +2,10 @@ import "server-only";
 import type { BetterMemory } from "@bettermemory/core";
 import { createGateway, type LanguageModel, type ToolSet } from "ai";
 import { env } from "~/env";
+import {
+  localConfigured,
+  localLanguageModel,
+} from "~/server/model-access/local-model";
 import { status, readByokKey } from "~/server/model-access/service";
 import {
   chooseFreeModel,
@@ -52,6 +56,9 @@ export const defaultAgentDeps = async (
     throw error;
   });
   const base = await cache.deps;
+  // A local-model installation never hands a turn to another provider, even
+  // if the account still has encrypted cloud credentials from an earlier run.
+  if (localConfigured()) return { ...base, model: localLanguageModel() };
   const mode = ownerId
     ? (await status(db, ownerId)).mode
     : env.ZIPBOT_MODEL_MODE === "openrouter_free"

@@ -15,15 +15,15 @@ On Windows prefer WSL Linux for the local worker. The wizard is interactive and 
 ## Control plane
 
 - **Vercel (default):** install Git and [GitHub CLI](https://cli.github.com/). The bundled ZipBot installer (derived from Botstack) signs into GitHub and Vercel using their official interactive authentication, creates your own private repository and Vercel project, and connects Postgres and Redis. You do **not** need a pre-created Vercel project. Choose a fresh project name; do not reuse a production/customer database. Free setup selects an explicitly reported Vercel Hobby team (personal, non-commercial use) and asks the Marketplace for an available Free plan with no required payment method, zero quoted costs, and no prepayment. It never selects an existing paid integration plan, switches an integration plan, or opens paid checkout when free allocation is exhausted. If Vercel cannot verify a free plan, choose Local or enter existing dedicated storage URLs after independently confirming their pricing. Composio and external message channels are skipped on a new Quick Start installation. The wizard invokes the imported ZipBot source template, not the stock Botstack repository. On rerun it uses the installer state in the destination folder (default sibling `totalbot-install`, override with `--dir PATH`), and will stop on incompatible ownership rather than take over an unrelated project.
-- **Local (development):** no Vercel or InstaBox login required. Choose **docker** (recommended if Docker with Compose is installed and running) and the wizard generates private credentials, starts its own loopback-only pgvector/Postgres and Redis stores, and waits for health. Or choose **existing** to supply your own dedicated running Postgres/Redis. Either option supports the default OpenRouter sign-in after setup without any API key entry or card; choose BYOK separately if you already have a model API key. Composio is optional; press Enter to skip it. Local development starts with web chat only. With confirmation the wizard installs locked dependencies, generates Prisma, migrates the dedicated database, and starts Next bound to loopback. It creates a private ignored .env if absent, never overwrites it. Existing private .env is reused; verify it before migration. On Linux, restrict a preexisting .env with chmod 600 .env. Use `python setup.py --stop-local` to stop only this installation’s Docker stores without deleting volumes or credentials. The wizard never adopts a remote Docker daemon, never replaces an existing .env, and refuses mismatched storage configuration. To prevent accidental migration of another database, the wizard uses reviewed values from its private .env rather than ambient database variables, and stops if an unreviewed .env.local override exists. Docker prerequisites: [official install guide](https://docs.docker.com/get-docker/). Database and Redis ports bind 127.0.0.1 using random credentials; a local Docker daemon administrator can inspect its container configuration. Vercel-specific queues/channels are not certified locally. The Docker path has mocked orchestration checks; a real container runtime smoke is still required.
+- **Local (development):** no Vercel or InstaBox login required. Choose **docker** (recommended if Docker with Compose is installed and running) and the wizard generates private credentials, starts its own loopback-only pgvector/Postgres and Redis stores, and waits for health. Or choose **existing** to supply your own dedicated running Postgres/Redis. Either option supports local AI without an account/card on compatible hardware, the optional OpenRouter sign-in without a card, or BYOK separately. Composio is optional; press Enter to skip it. Local development starts with web chat only. With confirmation the wizard installs locked dependencies, generates Prisma, migrates the dedicated database, and starts Next bound to loopback. It creates a private ignored .env if absent, never overwrites it. Existing private .env is reused; verify it before migration. On Linux, restrict a preexisting .env with chmod 600 .env. Use `python setup.py --stop-local` to stop only this installation’s Docker stores without deleting volumes or credentials. The wizard never adopts a remote Docker daemon, never replaces an existing .env, and refuses mismatched storage configuration. To prevent accidental migration of another database, the wizard uses reviewed values from its private .env rather than ambient database variables, and stops if an unreviewed .env.local override exists. Docker prerequisites: [official install guide](https://docs.docker.com/get-docker/). Database and Redis ports bind 127.0.0.1 using random credentials; a local Docker daemon administrator can inspect its container configuration. Vercel-specific queues/channels are not certified locally. The Docker path has mocked orchestration checks; a real container runtime smoke is still required.
 
 ## Model access
 
-Quick Start uses the cardless OpenRouter free plan. You can also choose Vercel’s existing Gateway identity or BYOK with your own [AI Gateway API key](https://vercel.com/ai-gateway); these are optional, separate from the free allowance, and provider charges may apply. Local hosting can use OpenRouter. No Gateway key is required for Quick Start. BYOK for a new Vercel installation is entered at a masked prompt and sent to the provider environment through the existing installer, not stored in the setup state. If interrupted before the keys step completes, the wizard asks again; for already-deployed projects use the Vercel project environment settings and redeploy. This is not support for importing consumer subscription sessions, arbitrary model endpoints, or local inference.
+Quick Start uses the cardless OpenRouter free plan. You can also choose Vercel’s existing Gateway identity or BYOK with your own [AI Gateway API key](https://vercel.com/ai-gateway); these are optional, separate from the free allowance, and provider charges may apply. Local hosting can use an on-device model or OpenRouter. No Gateway key is required for Quick Start or on-device inference. BYOK for a new Vercel installation is entered at a masked prompt and sent to the provider environment through the existing installer, not stored in the setup state. If interrupted before the keys step completes, the wizard asks again; for already-deployed projects use the Vercel project environment settings and redeploy. This is not support for importing consumer subscription sessions, arbitrary model endpoints, or local inference.
 
 ## Computer (optional)
 
-The installer defaults to **skip** once the control plane is ready. Start chatting first; connect a computer later only if you need one.
+The installer defaults to **skip** once the control plane is ready. Start chatting first; connect a computer later only if you need one. InstaBox now [requires card verification](https://instabox.sh/changelog) for new Free accounts before their first sandbox/CI run (announced Dec 23, 2026); its GPU machines are paid-only. Neither is required for ZipBot Quick Start or your own local model.
 
 
 - **InstaBox:** install the official InstaBox CLI from [its documentation](https://instabox.sh/docs/reference/cli). The wizard checks login and prompts for the official device-code sign-in if needed. Choose your existing dedicated Linux VM or NEW to create one, only after reviewing charges and confirming. A new machine is created without vault/org secret delivery and retains idle suspension. Select the intended account and machine. The wizard calls the existing bounded worker installer; no SSH credentials or inbound port required. If creation fails ambiguously, check the machine list before trying again.
@@ -118,9 +118,7 @@ per-provider counters in details, not actual vendor balances.
 
 BYOK accepts an explicitly supplied, encrypted owner Vercel AI Gateway key
 and uses the default GPT-5 mini model, subject to that user's provider
-charges. Local currently means local ZipBot hosting/worker, not in-process
-model inference; choose OpenRouter or BYOK while self-hosted. The installer
-uses local Postgres and Redis or existing dedicated services.
+charges. Local means local ZipBot hosting, with the option to use an on-device model. The installer can use local Postgres and Redis with its private Docker stack. On-device mode requires loopback-only storage and does not silently fall back to cloud AI.
 
 Provider eligibility is checked before adding an adapter. On Dec 24, 2026,
 the documented Pollinations catalog query
@@ -153,3 +151,65 @@ docs exclude unattended batch/enterprise workloads; it is not appropriate
 for ZipBot's personal-agent default. Pollinations currently has no official
 free tool-capable model. None is enabled and no owner account signup is
 requested for them. Revisit if provider terms, billing and security permit.
+
+## On-device model Quick Start
+
+1. Download ZipBot and install its local prerequisites (Python, Node, pnpm,
+   and Docker with Compose or your own local Postgres and Redis).
+2. Run `python setup.py --scan-local-models` to see actual OS/CPU, total and
+   available RAM, disk and detected VRAM where supported. This does not
+   install, download, or contact a model provider. On Apple Silicon the
+   GPU uses unified memory; unknown VRAM on other machines is not guessed.
+3. Install [Ollama](https://ollama.com/download) from its official page (stable
+   0.40+). This is a one-time user action, not a card or account signup.
+4. Run `python setup.py --local-models`. The wizard sets up local storage,
+   recommends a conservatively fitting, responsive reviewed model, and asks
+   before a download. The official Ollama CLI shows download progress;
+   Ctrl-C cancels and a later run can reuse the downloaded cache. No arbitrary
+   model URL is accepted. The wizard checks the exact reviewed manifest and
+   download size before pulling, and checks installed digest and tool
+   support afterward. A changed manifest fails closed, not silently replaced.
+5. Keep that terminal open, visit http://localhost:3000 and create your
+   private account. The selected model is the only inference path. To change
+   models, stop the terminal and rerun `python setup.py --local-models`.
+   Explicitly choose `python setup.py --free-models` for a local app with
+   cloud OpenRouter inference instead; there is never automatic fallback.
+
+Reviewed quantized models from the official Ollama catalog (manifest bytes
+verified Dec 24, 2026): [Qwen3 4B](https://ollama.com/library/qwen3:4b-q4_K_M),
+2.6 GB; [Qwen3.5 4B](https://ollama.com/library/qwen3.5:4b-q4_K_M), 3.3 GB;
+[Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b-q4_K_M), 6.6 GB; and [GPT-OSS 20B](https://ollama.com/library/gpt-oss:20b), 13.8 GB. All publish
+tool support and Apache-2.0 licensing. The estimates are conservative at a
+fixed 8K context, 1 parallel inference and bounded 1,536-token output; smaller
+models may be less capable or slow on CPU. Disk download size is not RAM or
+VRAM, and larger contexts need more memory. The installer declines unknown
+or insufficient RAM/disk rather than guessing a fit. Actual performance
+depends on runtime, OS, and GPU drivers.
+
+A dedicated Ollama child process uses fixed loopback port 11435, private
+ignored `.zipbot-models/` storage and `OLLAMA_NO_CLOUD=1`; it is stopped
+when the setup terminal exits. ZipBot does not reuse a running third-party
+local server, open external inference hosts, accept arbitrary URLs, or
+automatically select an alternative provider. Keep the local ports private.
+Other local processes on the same device can access loopback services, so
+the host OS remains a trust boundary. User-approved optional external actions
+and independently configured apps retain their own privacy boundaries.
+
+The hosted website lists model choices but cannot reliably inspect your
+actual hardware or download to your machine; run the provided installer on
+the intended computer. Model protocol/tool-loop/streaming and download
+orchestration have fixture tests. Hardware discovery was exercised on a
+real Linux dev environment; physical model inference and macOS/Windows
+installation remain release gates.
+
+### Writing quality
+
+ZipBot's system instructions favor direct, factual drafts and preservation
+of meaningful details on revision. For substantial user-requested prose,
+the optional local `review_draft` tool offers bounded style advice and
+checks observable missing anchors (numbers/units, URLs, inline code,
+negation). It does not rewrite text, require an extra inference service,
+score authorship, or guarantee factual correctness. It is not a gate for
+ordinary chats. The approach is inspired by [ai-slop-lint](https://github.com/0xBreadguy/ai-slop-lint)
+(MIT / Apache-2.0); ZipBot uses its own small implementation and does not
+download or execute that project's binary or third-party rulepacks.

@@ -142,3 +142,26 @@ describe("createBotstackEnv during next build", () => {
     );
   });
 });
+
+describe("local inference environment", () => {
+  const { AI_GATEWAY_API_KEY: _unused, ...base } = requiredEnv;
+  const local = {
+    ...base,
+    ZIPBOT_MODEL_MODE: "ollama_local",
+    ZIPBOT_LOCAL_WEB_ONLY: "1",
+    ZIPBOT_LOCAL_MODEL: "qwen3:4b-q4_K_M",
+  };
+  it("requires no model key but requires the reviewed model and loopback-only installation", () => {
+    expect(createBotstackEnv(local).AI_GATEWAY_API_KEY).toBeUndefined();
+    for (const patch of [
+      { VERCEL: "1" },
+      { ZIPBOT_LOCAL_WEB_ONLY: undefined },
+      { BETTER_AUTH_URL: "https://zip.example" },
+      { DATABASE_URL: "postgres://remote.example/db" },
+      { REDIS_URL: "redis://remote.example:6379" },
+      { ZIPBOT_LOCAL_MODEL: "qwen3:cloud" },
+      { ZIPBOT_LOCAL_MODEL: undefined },
+    ])
+      expect(() => createBotstackEnv({ ...local, ...patch })).toThrow();
+  });
+});
