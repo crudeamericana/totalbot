@@ -67,23 +67,26 @@ export default function ComputerPage() {
     <main className="mx-auto max-w-3xl space-y-6 p-5">
       <header>
         <h1 className="text-2xl font-semibold">Computer</h1>
-        <p>Owner-only connection and approval inbox.</p>
+        <p>
+          Optional: connect a computer so ZipBot can work with files. You
+          approve each file operation.
+        </p>
       </header>
       {error && <p role="alert">{error}</p>}
       <div className="space-y-2 rounded-lg border p-4">
-        <h2 className="font-semibold">Machine status</h2>
+        <h2 className="font-semibold">Your computer</h2>
         <p>
           {!snapshot
             ? "Loading…"
             : !snapshot.computer
-              ? "Not enrolled"
+              ? "Not connected"
               : snapshot.computer.disabled
                 ? "Disabled"
                 : snapshot.computer.deviceExpires
                   ? new Date(snapshot.computer.deviceExpires) > new Date()
-                    ? "Device registered"
-                    : "Device expired; re-enroll"
-                  : "Waiting for enrollment"}
+                    ? "Connected"
+                    : "Connection expired; get a new code"
+                  : "Waiting for your computer"}
         </p>
         {snapshot?.computer?.heartbeat && (
           <p>
@@ -96,7 +99,7 @@ export default function ComputerPage() {
             disabled={busy}
             onClick={() => void act({ action: "provision" })}
           >
-            Create enrollment code
+            Get connection code
           </button>
         )}
         {snapshot?.computer && !snapshot.computer.disabled && (
@@ -129,22 +132,42 @@ export default function ComputerPage() {
             Re-enroll / replace device
           </button>
         )}
-        <p>
-          For an InstaBox Linux machine, use the{" "}
-          <a
-            className="underline"
-            href="https://github.com/crudeamericana/totalbot/blob/main/INSTABOX.md"
-            target="_blank"
-            rel="noreferrer"
-          >
-            one-command setup guide
-          </a>
-          .
-        </p>
+        <div className="space-y-2 rounded-lg border border-line p-3 text-sm">
+          <p className="font-medium">How to connect</p>
+          <p>
+            1. Already have a Linux computer? Use that. Prefer cloud compute?{" "}
+            <a
+              className="underline"
+              href="https://dashboard.instabox.sh/machines"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open InstaBox to sign in or create an account
+            </a>
+            . Check provider costs first.
+          </p>
+          <p>2. Get a connection code above.</p>
+          <p>
+            3. On the computer you chose, follow the{" "}
+            <a
+              className="underline"
+              href="https://github.com/crudeamericana/totalbot/blob/main/ONBOARDING.md#computer"
+              target="_blank"
+              rel="noreferrer"
+            >
+              step-by-step connection guide
+            </a>
+            . Enter the code only when the installer asks for it.
+          </p>
+          <p>
+            4. Come back here and refresh. You can use chat without connecting a
+            computer.
+          </p>
+        </div>
         {enrollment && (
           <div>
             <p>
-              One-time enrollment code (expires in 10 minutes). Do not share it
+              One-time connection code (expires in 10 minutes). Do not share it
               or put it in chat.
             </p>
             <code className="break-all">{enrollment}</code>

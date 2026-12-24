@@ -7,7 +7,7 @@ import { locateGh } from "./locate-gh.ts";
 
 const missing = "The GitHub CLI isn't installed";
 const why =
-  "Totalbot uses the GitHub CLI (gh) to sign you in to GitHub and create your repository.";
+  "ZipBot uses the GitHub CLI (gh) to sign you in to GitHub and create your repository.";
 
 /** The command for the GitHub CLI, offering to install it when it is missing. Under `yes` a missing gh is an error with the install command. */
 export async function ensureGh(input: {

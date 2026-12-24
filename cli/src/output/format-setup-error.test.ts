@@ -98,7 +98,7 @@ describe("formatUnexpectedError", () => {
       logPath,
       resumable: true,
     });
-    expect(output).toContain("✖ Totalbot installer hit a bug");
+    expect(output).toContain("✖ ZipBot installer hit a bug");
     expect(output).toContain(botstackIssuesUrl);
     expect(output).toContain(logPath);
     expect(output).toContain("  Then run: python setup.py");

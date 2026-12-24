@@ -20,7 +20,7 @@ export function planPrune(rootDir: string, selection: Selection) {
   const removed: ModuleManifest[] = [];
   const writes = new Map<string, string>();
   // These workflows run cli/ scripts and tests, so they go with them. A generated bot is its owner's
-  // project, so Totalbot's own security contact doesn't belong in it.
+  // project, so ZipBot's own security contact doesn't belong in it.
   const deletes = [
     "cli",
     "SECURITY.md",

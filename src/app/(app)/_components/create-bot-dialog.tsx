@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "~/design-system/components/dialog";
 
-/** The Create new bot dialog the rail opens. Closing it drops what was chosen, so each opening starts fresh. */
+/** The Add an extra assistant dialog the rail opens. Closing it drops what was chosen, so each opening starts fresh. */
 export function CreateBotDialog({
   open,
   onOpenChange,
@@ -23,7 +23,7 @@ export function CreateBotDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm" className="text-start">
         <DialogHeader>
-          <DialogTitle>Create new bot</DialogTitle>
+          <DialogTitle>Add an extra assistant</DialogTitle>
         </DialogHeader>
         <DialogBody>
           {open ? (

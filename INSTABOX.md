@@ -1,8 +1,8 @@
 # Connect an InstaBox computer
 
-Totalbot supports an operator-controlled Linux worker setup without opening an inbound port. Existing VM required. Source: [InstaBox CLI](https://instabox.sh/docs/reference/cli), [persistent storage](https://instabox.sh/docs/concepts), [auto-pause](https://instabox.sh/docs/machines/auto-pause).
+ZipBot supports an operator-controlled Linux worker setup without opening an inbound port. Existing VM required. Source: [InstaBox CLI](https://instabox.sh/docs/reference/cli), [persistent storage](https://instabox.sh/docs/concepts), [auto-pause](https://instabox.sh/docs/machines/auto-pause).
 
-Prerequisites: a working Totalbot control-plane deployment over HTTPS; an authenticated InstaBox CLI on the operator's computer; a Linux VM you are authorized to operate. Create a machine only after reviewing the plan and compute cost. If needed, the documented CLI command is:
+Prerequisites: a working ZipBot control-plane deployment over HTTPS; an authenticated InstaBox CLI on the operator's computer; a Linux VM you are authorized to operate. Create a machine only after reviewing the plan and compute cost. If needed, the documented CLI command is:
 
 ```sh
 instabox create --name office-a --template agent-browser

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Totalbot's first-run wizard. No cloud action in --dry-run mode."""
+"""ZipBot's first-run wizard. No cloud action in --dry-run mode."""
 import argparse
 import getpass
 import hashlib

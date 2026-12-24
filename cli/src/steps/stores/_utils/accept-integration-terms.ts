@@ -5,7 +5,7 @@ import { vercelCommand } from "../../../clis/vercel/vercel-command.ts";
 
 /**
  * Offers to run `vercel integration accept-terms` on the team the person chose, where they read and accept the terms themselves.
- * False when declined, under `--yes` (Totalbot never accepts terms for anyone) or when the command fails; the caller then uses the browser.
+ * False when declined, under `--yes` (ZipBot never accepts terms for anyone) or when the command fails; the caller then uses the browser.
  */
 export async function acceptIntegrationTerms(input: {
   machine: Machine;

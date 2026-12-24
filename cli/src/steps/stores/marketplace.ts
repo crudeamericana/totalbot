@@ -94,7 +94,7 @@ export async function ensureMarketplaceStore(
     throw new SetupError({
       step: "stores",
       userMessage: `${config.label} isn't installed on your Vercel team ${vercel.teamSlug} yet`,
-      why: `Totalbot needs ${config.label} on ${vercel.teamSlug}, and it didn't show up there in ${input.pollTimeoutMs / 1000} seconds.`,
+      why: `ZipBot needs ${config.label} on ${vercel.teamSlug}, and it didn't show up there in ${input.pollTimeoutMs / 1000} seconds.`,
       fix: `Run \`${terminalInstall}\`, or install it at ${marketplaceUrl} and pick ${vercel.teamSlug} when Vercel asks which team.`,
     });
 
@@ -108,8 +108,8 @@ export async function ensureMarketplaceStore(
     });
   const notOurs = new SetupError({
     step: "stores",
-    userMessage: `A store named ${name} already exists on your Vercel team and Totalbot didn't create it`,
-    why: "It isn't in this project's setup record, and Totalbot never connects a store it didn't create.",
+    userMessage: `A store named ${name} already exists on your Vercel team and ZipBot didn't create it`,
+    why: "It isn't in this project's setup record, and ZipBot never connects a store it didn't create.",
     fix: "Start a new setup with a different project name (set BOTSTACK_PROJECT_NAME).",
     nextCommand: "create",
   });
@@ -137,7 +137,7 @@ export async function ensureMarketplaceStore(
         new SetupError({
           step: "stores",
           userMessage: `The store ${name} can't be used: ${problem}`,
-          why: "Totalbot never connects a store Vercel has suspended, uninstalled or capped.",
+          why: "ZipBot never connects a store Vercel has suspended, uninstalled or capped.",
           fix: `Restore or delete ${name} at ${storesPage}.`,
         });
       if (found.status !== "available")
@@ -152,7 +152,7 @@ export async function ensureMarketplaceStore(
       throw new SetupError({
         step: "stores",
         userMessage: `The store ${name} is gone from your Vercel team`,
-        why: "Setup recorded it as created, but it was deleted outside create-botstack, so Totalbot won't silently make another.",
+        why: "Setup recorded it as created, but it was deleted outside create-botstack, so ZipBot won't silently make another.",
         fix: "Start a new setup with a different project name (set BOTSTACK_PROJECT_NAME).",
         nextCommand: "create",
       });
@@ -167,7 +167,7 @@ export async function ensureMarketplaceStore(
       throw new SetupError({
         step: "stores",
         userMessage: `${config.label} has no ${config.productSlug} product on your Vercel team`,
-        why: `The integration lists no product with the slug ${config.productSlug}, the one Totalbot creates.`,
+        why: `The integration lists no product with the slug ${config.productSlug}, the one ZipBot creates.`,
         fix: `Check the ${config.label} installation at https://vercel.com/${vercel.teamSlug}/~/integrations. Run with --verbose to see the product list.`,
         cause: new Error(
           `products: ${products.map((p) => p.slug ?? p.id).join(", ")}`,

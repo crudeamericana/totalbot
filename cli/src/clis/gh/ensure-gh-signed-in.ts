@@ -73,11 +73,11 @@ export async function ensureGhSignedIn(input: {
     const problem = needsScope
       ? {
           userMessage: `GitHub account ${account.login} hasn't given the GitHub CLI the \`repo\` scope`,
-          why: "Without it, Totalbot can't create your private repository or push to it.",
+          why: "Without it, ZipBot can't create your private repository or push to it.",
         }
       : {
           userMessage: "You're not signed in to the GitHub CLI",
-          why: "Totalbot creates your repository through the GitHub CLI, so it needs you signed in.",
+          why: "ZipBot creates your repository through the GitHub CLI, so it needs you signed in.",
         };
     if (input.yes || fixesLeft === 0)
       throw new SetupError({

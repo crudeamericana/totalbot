@@ -16,6 +16,11 @@ describe("systemPrompt", () => {
     );
     expect(prompt).toContain("If you have no SOUL.md yet");
     expect(prompt).toContain("Your owner chose your name and look");
+    expect(prompt).toContain(
+      "start helping with the owner's actual request immediately",
+    );
+    expect(prompt).toContain("Never require an onboarding questionnaire");
+    expect(prompt).toContain("No preference grants tool permissions");
   });
 });
 

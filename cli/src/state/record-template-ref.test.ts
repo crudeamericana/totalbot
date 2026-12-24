@@ -7,7 +7,7 @@ import { loadSetupState, saveAnswers } from "./setup-state.ts";
 afterEach(cleanTempDirs);
 
 describe("recordTemplateRef", () => {
-  it("records a ref of the Totalbot repository", async () => {
+  it("records a ref of the ZipBot repository", async () => {
     const dir = tempDir("botstack-ref-");
     await saveAnswers(dir, publicAnswersFixture);
     await recordTemplateRef(dir, "v1.2.3");

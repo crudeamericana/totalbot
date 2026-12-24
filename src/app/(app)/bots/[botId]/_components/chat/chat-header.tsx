@@ -51,7 +51,7 @@ export function ChatHeader({
           </Button>
         </Tooltip>
         {bot.isMain ? (
-          <Tooltip content="Your main bot answers in your channels">
+          <Tooltip content="Your main assistant">
             <span className="text-caution [&_svg]:size-4">
               <IconStarSolid aria-label="Main bot" />
             </span>

@@ -55,7 +55,7 @@ export async function request<T>(
         step: init.step,
         userMessage: `${label} sent back something the setup didn't expect`,
         why: `The reply from ${label} did not have the shape ${label}'s documentation promises.`,
-        fix: `This is often temporary. If it keeps happening, check ${statusPage} and report it at the Totalbot issues page.`,
+        fix: `This is often temporary. If it keeps happening, check ${statusPage} and report it at the ZipBot issues page.`,
         cause: parsed.error,
       });
     }

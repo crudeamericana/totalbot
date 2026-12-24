@@ -66,7 +66,7 @@ describe("main", () => {
     expect(await main(["--help"], h.deps(table()))).toBe(0);
     const text = h.out.join("\n");
     expect(text).toContain("create-botstack");
-    expect(text).toContain("create-botstack resume");
+    expect(text).toContain("python setup.py");
     expect(text).toContain("--yes");
     expect(text).toContain("--verbose");
   });
@@ -113,7 +113,7 @@ describe("main", () => {
     });
     const quiet = harness();
     expect(await main(["--dir", tempDir()], quiet.deps(steps))).toBe(1);
-    expect(quiet.err.join("\n")).toContain("✖ create-botstack hit a bug");
+    expect(quiet.err.join("\n")).toContain("✖ ZipBot installer hit a bug");
     expect(quiet.err.join("\n")).not.toContain("kaboom detail");
     expect(quiet.err.join("\n")).not.toContain("    at ");
 
@@ -244,12 +244,15 @@ describe("main", () => {
           setTimeout(() => controller.abort(), 5);
         }),
     });
+    const dir = tempDir();
     expect(
       await main(
-        ["--dir", tempDir()],
+        ["--dir", dir],
         h.deps(steps, { interrupt: controller.signal }),
       ),
     ).toBe(130);
-    expect(h.err.join("\n")).toBe("Stopped. Then run: python setup.py");
+    expect(h.err.join("\n")).toBe(
+      `Stopped. Then run: ${nextCommandLine("create", dir)}`,
+    );
   });
 });

@@ -31,7 +31,7 @@ const readOpen = () => {
   } catch {
     // Blocked storage falls back to this page view's choice.
   }
-  return chosen.open ?? true;
+  return chosen.open ?? false;
 };
 
 const writeOpen = (open: boolean) => {
@@ -50,7 +50,7 @@ const writeOpen = (open: boolean) => {
 
 /**
  * Whether the side panel is open, whether it covers the chat (below 1024 px), and the setter.
- * Wide screens keep the choice per browser and open by default; narrow ones start closed and store nothing.
+ * Wide screens keep the choice per browser and closed by default; narrow ones start closed and store nothing.
  * The server and hydration render it closed, since only the browser knows the stored choice and the width.
  */
 export const usePanelOpen = (): [
