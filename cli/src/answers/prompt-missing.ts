@@ -10,6 +10,7 @@ const otherModel = "other";
 const needsCredit = "needs AI Gateway credit";
 // Free Credit as shown on vercel.com/ai-gateway/models on 2026-12-16; Vercel can change it. A team without credit can call only the free ones.
 const modelChoices = [
+  { value: "openai/gpt-5-mini", label: "GPT-5 mini", hint: "free" },
   { value: "alibaba/qwen4-35b-a3b", label: "Qwen 4 35B A3B", hint: "free" },
   {
     value: "thinkingmachines/inkling-2-small",

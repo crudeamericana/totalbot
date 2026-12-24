@@ -9,7 +9,7 @@ import type { PromptFn } from "./prompt-fn.ts";
 import { promptMissing, type PromptedAnswers } from "./prompt-missing.ts";
 
 const defaultsUnderYes: Omit<PromptedAnswers, "projectName"> = {
-  defaultModel: "anthropic/claude-opus-5.5",
+  defaultModel: "openai/gpt-5-mini",
   channels: [],
   memory: "openclaw",
 };

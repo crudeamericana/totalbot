@@ -1,5 +1,6 @@
 """A local HTTP contract test of the outbound integrated-client request sequence."""
-import hashlib,json,tempfile,threading,unittest
+import hashlib,json,os,tempfile,threading,unittest
+from unittest.mock import patch, MagicMock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from next_worker import once, call
@@ -24,3 +25,25 @@ class WorkerClientTest(unittest.TestCase):
                 self.assertEqual(observed[-1][2]["result"]["sha256"],hashlib.sha256(b"hello").hexdigest())
                 with self.assertRaises(ValueError):call("http://example.test","test",{"action":"lease"})
             finally:server.shutdown();server.server_close();thread.join()
+
+    def test_vercel_bypass_exact_https_origin_only(self):
+        origin="https://qa.example.test"
+        secret="a"*32
+        env={"TOTALBOT_VERCEL_PROTECTION_BYPASS":secret,
+             "TOTALBOT_VERCEL_BYPASS_ORIGIN":origin}
+        with patch.dict(os.environ,env,clear=True), patch("next_worker.urllib.request.build_opener") as opener:
+            response=MagicMock()
+            response.__enter__.return_value.read.return_value=b'{"job":null}'
+            opener.return_value.open.return_value=response
+            self.assertEqual(call(origin,"test",{"action":"lease"}),{"job":None})
+            request=opener.return_value.open.call_args.args[0]
+            self.assertEqual(request.get_header("X-vercel-protection-bypass"),secret)
+            self.assertEqual(request.get_header("Authorization"),"Bearer test")
+            for other in ("https://other.example.test","http://127.0.0.1","https://qa.example.test/other"):
+                with self.assertRaises(ValueError):call(other,"test",{"action":"lease"})
+            self.assertEqual(opener.call_count,1)
+        with patch.dict(os.environ,{"TOTALBOT_VERCEL_PROTECTION_BYPASS":secret},clear=True):
+            with self.assertRaises(ValueError):call(origin,"test",{"action":"lease"})
+        with patch.dict(os.environ,{"TOTALBOT_VERCEL_PROTECTION_BYPASS":"bad\nheader",
+                                  "TOTALBOT_VERCEL_BYPASS_ORIGIN":origin},clear=True):
+            with self.assertRaises(ValueError):call(origin,"test",{"action":"lease"})

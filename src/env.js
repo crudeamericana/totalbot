@@ -1,7 +1,7 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
-const defaultModel = "anthropic/claude-opus-5.5";
+const defaultModel = "openai/gpt-5-mini";
 const gatewayKeyMessage =
   "AI_GATEWAY_API_KEY is required, for example the key from your Vercel AI Gateway";
 

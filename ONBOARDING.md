@@ -29,3 +29,5 @@ The existing [deployment release gates](DEPLOYMENT.md) still apply. The current 
 ```sh
 python -B -m unittest discover -s tools/instabox -v
 ```
+
+Fresh installs default to GPT-5 mini, which is eligible for Vercel AI Gateway free monthly credit as of December 24, 2026. You can choose another model explicitly; check the current model catalog and costs. Existing installs retain their selected model.

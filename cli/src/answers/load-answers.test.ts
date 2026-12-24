@@ -109,7 +109,7 @@ describe("loadAnswers", () => {
     });
     expect(answers).toEqual({
       projectName: "my-bot",
-      defaultModel: "anthropic/claude-opus-5.5",
+      defaultModel: "openai/gpt-5-mini",
       selection: { channels: [], memoryPreset: "openclaw" },
       database: { kind: "marketplace" },
       redis: { kind: "marketplace" },
