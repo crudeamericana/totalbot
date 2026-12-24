@@ -64,6 +64,7 @@ describe("on-device local model dispatch", () => {
     const transport = stub((body) => {
       expect(body.model).toBe(entry.id);
       expect(body.max_tokens).toBeLessThanOrEqual(1536);
+      expect(body.reasoning_effort).toBe("none");
       calls++;
       return Response.json({
         id: "local-fixture",

@@ -215,10 +215,7 @@ and independently configured apps retain their own privacy boundaries.
 
 The hosted website lists model choices but cannot reliably inspect your
 actual hardware or download to your machine; run the provided installer on
-the intended computer. Model protocol/tool-loop/streaming and download
-orchestration have fixture tests. Hardware discovery was exercised on a
-real Linux dev environment; physical model inference and macOS/Windows
-installation remain release gates.
+the intended computer. Model protocol, tool-loop, streaming and download orchestration have fixture tests. On a real disposable CPU-only Linux machine, Qwen3 4B was downloaded, verified and exercised through ZipBot's actual streaming model adapter, including a synthetic tool call and final answer. The lightest Qwen3 starter intentionally uses no-thinking mode for responsiveness on CPU. The other three models, complete local app/container installation, and macOS/Windows installation remain release gates.
 
 ### Writing quality
 
