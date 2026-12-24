@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion as animated } from "motion/react";
 import Link from "next/link";
+import { Activity } from "lucide-react";
 import { useParams, usePathname } from "next/navigation";
 
 import {
@@ -88,6 +89,17 @@ export function Rail({ user }: { user: AccountUser }) {
           render={<Link href="/connections" />}
         >
           {inConnections ? <IconBlocksFill /> : <IconBlocks />}
+        </IconButton>
+      </Tooltip>
+      <Tooltip content="Activity" side="right">
+        <IconButton
+          size="lg"
+          aria-label="Activity"
+          aria-current={pathname.startsWith("/activity") ? "page" : undefined}
+          className="aria-[current=page]:bg-wash-strong aria-[current=page]:text-ink"
+          render={<Link href="/activity" />}
+        >
+          <Activity />
         </IconButton>
       </Tooltip>
       <AccountMenu user={user} inSettings={inSettings} />
