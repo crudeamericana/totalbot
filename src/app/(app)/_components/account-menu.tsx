@@ -87,6 +87,9 @@ export function AccountMenu({
         <DropdownMenuItem render={<Link href="/computer" />}>
           Computer and approvals
         </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/app-actions" />}>
+          App approvals
+        </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/assistants" />}>
           Extra assistants
         </DropdownMenuItem>

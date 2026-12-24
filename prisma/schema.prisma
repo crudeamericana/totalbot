@@ -79,6 +79,7 @@ model Bot {
   triggerSubscriptions TriggerSubscription[]
   runs                 Run[]
   computerJobs TotalbotJob[]
+  appActions ZipbotAppAction[]
 
   @@unique([ownerId, nameKey])
 }
@@ -228,6 +229,7 @@ model User {
   linkCodes        LinkCode[]
   customMcpServers CustomMcpServer[]
   computer TotalbotComputer?
+  appActions ZipbotAppAction[]
 
   @@unique([email])
   @@map("user")
@@ -368,4 +370,25 @@ model TotalbotJobEvent {
   state String
   at DateTime @default(now())
   @@index([jobId, at])
+}
+
+model ZipbotAppAction {
+  id String @id
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  botId String
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+  idem String
+  accountId String
+  accountLabel String
+  accountCreatedAt String
+  payloadHash String
+  state String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  approvedAt DateTime?
+  runningDeadline DateTime?
+  result Json?
+  @@unique([ownerId, idem])
+  @@index([ownerId, state, createdAt])
 }

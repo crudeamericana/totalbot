@@ -1,0 +1,31 @@
+import { z } from "zod";
+export const id = z.string().min(1).max(160);
+export const input = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("list") }),
+  z.strictObject({
+    action: z.literal("approve"),
+    id,
+    expectedHash: z.string().regex(/^[a-f0-9]{64}$/),
+    approved: z.boolean(),
+  }),
+]);
+export const request = z.strictObject({ accountId: id.optional() });
+export const account = z.strictObject({
+  id,
+  label: z.string().min(1).max(256),
+  createdAt: z.string().min(1).max(100),
+});
+export type Account = z.infer<typeof account>;
+export const endpoint = "https://gmail.googleapis.com/gmail/v1/users/me/labels";
+export const fields = "labels(id,name,type)";
+export const labelsResponse = z.object({
+  labels: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(256),
+        name: z.string().max(512),
+        type: z.enum(["system", "user"]),
+      }),
+    )
+    .max(10000),
+});
