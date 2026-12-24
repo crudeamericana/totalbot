@@ -54,6 +54,7 @@ def cloud(directory):
     run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"])
     # Reuse the complete upstream installer and its non-secret state, account binding and pricing gates.
     state_path = directory / ".botstack/setup.json"
+    state = {}
     if state_path.is_file():
         state = json.loads(state_path.read_text())
         ref = state.get("templateRef") or "main"
@@ -62,13 +63,15 @@ def cloud(directory):
         try: ref = run(["git", "rev-parse", "HEAD"], capture=True) if (ROOT / ".git").exists() else "main"
         except (subprocess.CalledProcessError, FileNotFoundError): ref = "main"
     child_env = dict(os.environ)
-    if not state_path.is_file():
+    if "keys" not in state.get("completedSteps", []):
         model = ask("Model access: gateway (Vercel built-in) or byok (your Gateway API key)", "gateway")
         if model == "byok":
             key = getpass.getpass("Vercel AI Gateway API key (masked): ").strip()
             if not key: raise ValueError("Missing AI Gateway key")
             child_env["AI_GATEWAY_API_KEY"] = key
-        elif model != "gateway":
+        elif model == "gateway":
+            child_env.pop("AI_GATEWAY_API_KEY", None)
+        else:
             raise ValueError("Choose gateway or byok")
     run(["pnpm", "--filter", "create-botstack", "exec", "node", "bin/create-botstack.ts",
          "--template", ref, "--dir", str(directory)], env=child_env)
@@ -83,9 +86,11 @@ def cloud(directory):
 
 def local_env():
     env = ROOT / ".env"
-    if env.exists():
+    if env.exists() or env.is_symlink():
         if env.is_symlink() or not env.is_file():
             raise ValueError("Unsafe .env")
+        if os.name == "posix" and env.stat().st_mode & 0o077:
+            raise ValueError("Existing .env is not private. Restrict it with chmod 600 .env and retry.")
         print("Existing .env retained. Verify dedicated database and Redis before continuing.")
         return
     values = {

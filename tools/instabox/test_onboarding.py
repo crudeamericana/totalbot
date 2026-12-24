@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -42,7 +43,7 @@ class Onboarding(unittest.TestCase):
         run.assert_not_called()
 
     def test_incomplete_deployment_stops(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard, "need"), patch.object(wizard, "confirm", return_value=True), patch.object(wizard, "run"):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard, "need"), patch.object(wizard, "confirm", return_value=True), patch.object(wizard, "run"), patch.object(wizard, "ask", return_value="gateway"):
             target = Path(tmp)
             state = target / ".botstack/setup.json"
             state.parent.mkdir()
@@ -83,5 +84,44 @@ class Onboarding(unittest.TestCase):
     def test_cloud_worker_cannot_use_local_control_plane(self):
         with self.assertRaises(ValueError):
             wizard.worker("instabox","http://localhost:3000")
+
+    def test_gateway_byok_is_child_env_only(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"need"), patch.object(wizard,"confirm",return_value=True), patch.object(wizard,"ask",return_value="byok"), patch.object(wizard.getpass,"getpass",return_value="fixture-key"):
+            target=Path(tmp)
+            def run(args, **kw):
+                if "rev-parse" in args: return "abc123"
+                if "bin/create-botstack.ts" in args:
+                    self.assertNotIn("fixture-key",args)
+                    self.assertEqual(kw["env"]["AI_GATEWAY_API_KEY"],"fixture-key")
+                    state=target/".botstack/setup.json"
+                    state.parent.mkdir(exist_ok=True)
+                    state.write_text(json.dumps({"templateRef":"abc123","completedSteps":["keys","deploy"],"resources":[{"kind":"deployment","status":"created","url":"https://office.vercel.app"}]}))
+            with patch.object(wizard,"run",side_effect=run):
+                self.assertEqual(wizard.cloud(target),"https://office.vercel.app")
+            self.assertNotIn("fixture-key",(target/".botstack/setup.json").read_text())
+
+    def test_local_secret_file_is_private_and_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)), patch.object(wizard.getpass,"getpass",side_effect=["postgres://user:fixture@localhost:5432/test","redis://localhost:6379","fixture-composio","fixture-gateway"]) as prompt:
+            wizard.local_env()
+            path=Path(tmp)/".env"
+            original=path.read_text()
+            self.assertIn('AI_GATEWAY_API_KEY="fixture-gateway"',original)
+            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+            wizard.local_env()
+            self.assertEqual(prompt.call_count,4)
+            self.assertEqual(path.read_text(),original)
+            path.chmod(0o644)
+            with self.assertRaisesRegex(ValueError,"not private"):
+                wizard.local_env()
+
+    def test_interrupted_keys_step_can_choose_again(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"need"), patch.object(wizard,"confirm",return_value=True), patch.object(wizard,"ask",return_value="gateway") as ask, patch.object(wizard,"run"):
+            target=Path(tmp)
+            state=target/".botstack/setup.json"
+            state.parent.mkdir()
+            state.write_text('{"templateRef":"abc123","completedSteps":[]}')
+            with self.assertRaisesRegex(ValueError,"not complete"):
+                wizard.cloud(target)
+            ask.assert_called_once()
 
 if __name__ == "__main__": unittest.main()
