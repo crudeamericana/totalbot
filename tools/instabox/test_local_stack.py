@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import socket
 from pathlib import Path
 import tempfile
 import unittest
@@ -68,7 +69,7 @@ class LocalStack(unittest.TestCase):
             commands=[x.args[0] for x in run.call_args_list]
             self.assertEqual(commands[1],["pnpm","--filter","open-bot-avatar","build"])
             self.assertEqual(commands[3],["pnpm","exec","prisma","migrate","deploy"])
-            self.assertEqual(commands[4],["pnpm","dev","--hostname","127.0.0.1"])
+            self.assertEqual(commands[4],["pnpm","dev","--hostname","127.0.0.1","--port","3000"])
     def test_declining_local_docker_creates_nothing(self):
         with tempfile.TemporaryDirectory() as tmp,patch.object(wizard,"ROOT",Path(tmp)),patch.object(wizard,"local_preflight"),patch.object(wizard,"confirm",side_effect=[True,False]),patch.object(wizard,"ask",return_value="docker"),patch.object(wizard,"need"),patch.object(local_stack,"check_docker"),patch.object(wizard,"run") as run:
             wizard.local()
@@ -82,6 +83,21 @@ class LocalStack(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"12.29.0"):
                 wizard.local_preflight()
 
+
+    def test_port_conflict_stops_before_resources(self):
+        with patch.object(wizard,"need"),patch.object(wizard,"run",side_effect=["v26.15.0","12.29.0"]),patch.object(wizard.socket,"socket") as sock:
+            sock.return_value.__enter__.return_value.bind.side_effect=OSError("occupied")
+            with self.assertRaisesRegex(ValueError,"port 3000"):
+                wizard.local_preflight()
+            sock.return_value.__enter__.return_value.bind.assert_called_once_with(("127.0.0.1",3000))
+    def test_all_next_dotenv_overrides_block_local_setup(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.object(wizard,"ROOT",Path(tmp)):
+            for name in (".env.local",".env.development.local",".env.development",".env.production.local",".env.production"):
+                override=Path(tmp)/name;override.write_text("DATABASE_URL=postgresql://foreign.example/data")
+                try:
+                    with self.assertRaisesRegex(ValueError,"may override"):
+                        wizard.local_runtime_env()
+                finally:override.unlink()
 
     def test_migration_uses_selected_env_not_ambient_remote_database(self):
         with tempfile.TemporaryDirectory() as tmp:

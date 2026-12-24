@@ -17,6 +17,11 @@ export const startWebTurnRequest = z.object({
           text: z.string().trim().min(1).max(20_000),
         }),
       )
-      .min(1),
+      .min(1)
+      .max(16)
+      .refine(
+        (parts) =>
+          parts.reduce((total, part) => total + part.text.length, 0) <= 20_000,
+      ),
   }),
 });

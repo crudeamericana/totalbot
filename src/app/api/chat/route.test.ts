@@ -34,11 +34,15 @@ const signedIn = {
 } satisfies NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
 const getSession = vi.mocked(auth.api.getSession);
 
-const post = (body: string) =>
+const post = (body: string, headers: Record<string, string> = {}) =>
   POST(
     new Request("http://localhost/api/chat", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost",
+        ...headers,
+      },
       body,
     }),
   );
@@ -94,6 +98,43 @@ describe("POST /api/chat", () => {
     expect(startWebTurn).not.toHaveBeenCalled();
   });
 
+  it("rejects foreign and missing origins before dispatch", async () => {
+    getSession.mockResolvedValue(signedIn);
+    expect(
+      (await post(validBody, { origin: "https://foreign.invalid" })).status,
+    ).toBe(403);
+    expect(
+      (
+        await POST(
+          new Request("http://localhost/api/chat", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: validBody,
+          }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(startWebTurn).not.toHaveBeenCalled();
+  });
+  it("bounds oversized JSON, wrong types and cumulative text before dispatch", async () => {
+    getSession.mockResolvedValue(signedIn);
+    expect((await post("x".repeat(65537))).status).toBe(413);
+    expect(
+      (await post(validBody, { "content-type": "text/plain" })).status,
+    ).toBe(415);
+    const body = JSON.parse(validBody);
+    body.message.parts = [
+      { type: "text", text: "a".repeat(12000) },
+      { type: "text", text: "b".repeat(12000) },
+    ];
+    expect((await post(JSON.stringify(body))).status).toBe(400);
+    body.message.parts = Array.from({ length: 17 }, () => ({
+      type: "text",
+      text: "x",
+    }));
+    expect((await post(JSON.stringify(body))).status).toBe(400);
+    expect(startWebTurn).not.toHaveBeenCalled();
+  });
   it("starts the caller's turn with only the new message", async () => {
     getSession.mockResolvedValueOnce(signedIn);
     const response = await post(validBody);

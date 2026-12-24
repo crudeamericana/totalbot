@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import socket
 import re
 import subprocess
 import sys
@@ -182,13 +183,21 @@ def local_preflight():
     pnpm_version=run(["pnpm","--version"],capture=True)
     if pnpm_version!="12.29.0":
         raise ValueError("Use the pinned pnpm 12.29.0 from https://pnpm.io/installation, then rerun setup.")
+    # Better Auth and the local-model adapter intentionally use localhost:3000.
+    # Next otherwise silently chooses another port if one is already occupied.
+    with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as probe:
+        try:
+            probe.bind(("127.0.0.1",3000))
+        except OSError as exc:
+            raise ValueError("Local ZipBot needs port 3000. Stop the existing local app before continuing; no migration attempted.") from exc
 
 def local_runtime_env(managed_urls=None, model_override=None):
     # Prisma gives DATABASE_URL_UNPOOLED precedence and Next loads .env.local.
     # Do not let an ambient production URL or an unreviewed override redirect migrations.
-    override=ROOT/".env.local"
-    if override.exists() or override.is_symlink():
-        raise ValueError("An existing .env.local may override this install. Verify and consolidate its settings in the private .env before starting; no migration attempted.")
+    for name in (".env.local", ".env.development.local", ".env.development", ".env.production.local", ".env.production"):
+        override=ROOT/name
+        if override.exists() or override.is_symlink():
+            raise ValueError(f"An existing {name} may override this install. Verify and consolidate its settings in the private .env before starting; no migration attempted.")
     private=local_stack.private_read(ROOT/".env")
     requested={}
     names={"DATABASE_URL","DATABASE_URL_UNPOOLED","REDIS_URL","BETTER_AUTH_URL","BETTER_AUTH_SECRET","AI_GATEWAY_API_KEY","COMPOSIO_API_KEY","ZIPBOT_SIGNUP_CODE","ZIPBOT_MODEL_MODE"}
@@ -270,7 +279,7 @@ def local(model_override=None):
         run(["pnpm", "exec", "prisma", "migrate", "deploy"],env=runtime)
         show_signup(runtime.get("ZIPBOT_SIGNUP_CODE"),ROOT/".env")
         print("Local control plane: http://localhost:3000. Open it and create your account; click Start ZipBot. Optional worker: python setup.py --worker-only.")
-        run(["pnpm", "dev", "--hostname", "127.0.0.1"], env=runtime)
+        run(["pnpm", "dev", "--hostname", "127.0.0.1", "--port", "3000"], env=runtime)
     if runtime.get("ZIPBOT_MODEL_MODE")=="ollama_local":
         # The managed daemon lives only for the web session; never silently fall back.
         with local_models.prepare(ROOT, ask, confirm) as model:
