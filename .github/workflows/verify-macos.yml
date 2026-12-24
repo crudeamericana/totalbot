@@ -1,0 +1,32 @@
+name: Verify macOS package
+on:
+  push:
+    branches: [macos-package-verification]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - name: Verify exact public source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/crudeamericana/totalbot.git source
+          cd source
+          git checkout --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -B packaging/macos/test_package.py
+          packaging/macos/build.sh "$RUNNER_TEMP/ZipBot-dev.dmg"
+          mount_dir="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$RUNNER_TEMP/ZipBot-dev.dmg"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          app="$mount_dir/ZipBot.app"
+          codesign --verify --strict "$app"
+          xcrun lipo -archs "$app/Contents/MacOS/ZipBot"
+          mkdir "$RUNNER_TEMP/fixture-home"
+          HOME="$RUNNER_TEMP/fixture-home" /bin/bash "$app/Contents/Resources/Start.command" --prepare-only
+          test -f "$RUNNER_TEMP/fixture-home/Library/Application Support/ZipBot/workspace/setup.py"
+          HOME="$RUNNER_TEMP/fixture-home" /bin/bash "$app/Contents/Resources/Free.command" --prepare-only
+          echo "Verified native compile, universal app, ad hoc signing, DMG mount and real archive staging. No account, external provider or artifacts uploaded."
