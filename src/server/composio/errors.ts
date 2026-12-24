@@ -2,6 +2,16 @@ import "server-only";
 import { maxAccountsPerApp } from "~/server/composio/session-config";
 import { BotstackError } from "~/server/errors";
 
+export class ComposioNotConfiguredError extends BotstackError {
+  readonly _tag = "ComposioNotConfiguredError";
+  readonly trpcCode = "PRECONDITION_FAILED";
+  readonly userMessage =
+    "Apps are optional. Open Connect apps for setup instructions.";
+  constructor() {
+    super("apps provider not configured");
+  }
+}
+
 export class ComposioUnavailableError extends BotstackError {
   readonly _tag = "ComposioUnavailableError";
   readonly trpcCode = "SERVICE_UNAVAILABLE";

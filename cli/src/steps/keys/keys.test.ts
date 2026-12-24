@@ -82,6 +82,39 @@ describe("setupKeys", () => {
 });
 
 describe("collectKeys", () => {
+  it("allows chat-only setup to skip Composio without an API call or password prompt", async () => {
+    const calls = stubFetch(valid);
+    const { prompt, asked } = fakePrompt([], ["later"]);
+    const { log } = fakeLog();
+    expect(
+      await collectKeys({
+        env: {},
+        prompt,
+        log,
+        yes: false,
+        allowSkipComposio: true,
+      }),
+    ).toEqual({});
+    expect(calls).toEqual([]);
+    expect(asked).toHaveLength(1);
+  });
+  it("noninteractive chat-only setup skips an absent key", async () => {
+    const calls = stubFetch(valid);
+    const { prompt, asked } = fakePrompt([]);
+    const { log } = fakeLog();
+    expect(
+      await collectKeys({
+        env: {},
+        prompt,
+        log,
+        yes: true,
+        allowSkipComposio: true,
+      }),
+    ).toEqual({});
+    expect(calls).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
   it("re-prompts a rejected key with the reason, registers every value, returns by env name", async () => {
     stubFetch(acceptOnly("good"));
     const { prompt, asked } = fakePrompt(["bad", "good"], ["skip"]);

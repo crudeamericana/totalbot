@@ -12,13 +12,23 @@ const requiredEnv = {
 };
 
 describe("createBotstackEnv", () => {
+  it("allows plain chat without Composio and accepts explicit local web-only mode", () => {
+    const { COMPOSIO_API_KEY: _key, ...withoutComposio } = requiredEnv;
+    const env = createBotstackEnv({
+      ...withoutComposio,
+      ZIPBOT_LOCAL_WEB_ONLY: "1",
+    });
+    expect(env.COMPOSIO_API_KEY).toBeUndefined();
+    expect(env.ZIPBOT_LOCAL_WEB_ONLY).toBe("1");
+  });
+
   it("rejects a model id without a provider prefix", () => {
     expect(() =>
       createBotstackEnv({
         ...requiredEnv,
         BOTSTACK_DEFAULT_MODEL: "claude-opus",
       }),
-    ).toThrowError(/BOTSTACK_DEFAULT_MODEL.*anthropic\/claude-opus-5\.5/s);
+    ).toThrowError(/BOTSTACK_DEFAULT_MODEL.*openai\/gpt-5-mini/s);
   });
 
   it("rejects a database url that is not Postgres", () => {
