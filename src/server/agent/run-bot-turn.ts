@@ -20,6 +20,7 @@ import { updateSoulTool } from "~/server/agent/_utils/update-soul-tool";
 import { userMessageOf } from "~/server/agent/_utils/user-message-of";
 import { db as defaultDb } from "~/server/db";
 import { defaultAgentDeps, type AgentDeps } from "~/server/agent/agent-deps";
+import { localToolbox } from "~/server/agent/local-toolbox";
 import { buildTools } from "~/server/agent/build-tools";
 import { TurnStoppedError } from "~/server/agent/errors";
 import { modelInputOf } from "~/server/agent/model-input";
@@ -228,18 +229,39 @@ export const runBotTurn = async (
       },
     });
 
+    const lastOwnerText =
+      lastMessage?.role === "user"
+        ? lastMessage.parts
+            .filter((part) => part.type === "text")
+            .map((part) => part.text)
+            .join("\n")
+        : "";
+    const toolbox =
+      compact && directWeb
+        ? localToolbox(tools, Object.keys(memory.tools), lastOwnerText)
+        : null;
     const streamFailure: { message: string | null } = { message: null };
     const agent = new ToolLoopAgent({
       model: agentDeps.model,
       maxRetries: 0,
       instructions: memory.instructions,
-      tools,
+      tools: toolbox?.tools ?? tools,
       prepareStep: async (step) => {
         if (step.stepNumber > 0) {
           await agentDeps.enforceRateLimit("model-step", bot.ownerId);
           await reserveModelCall(db, bot.ownerId);
         }
-        return memory.prepareStep(step);
+        const prepared = await memory.prepareStep(step);
+        if (!toolbox) return prepared;
+        const active = toolbox.active();
+        // Respect any stricter memory-plugin filter; the selector cannot widen it.
+        const allowed = prepared?.activeTools;
+        return {
+          ...prepared,
+          activeTools: allowed
+            ? active.filter((name) => allowed.includes(name))
+            : active,
+        };
       },
       onStart: memory.onStart,
       onEnd: async (event) => {

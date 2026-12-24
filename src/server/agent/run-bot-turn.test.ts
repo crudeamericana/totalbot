@@ -195,8 +195,9 @@ describe("runBotTurn", () => {
     );
     await first.finished;
     const names = (a.model.doStreamCalls[0]?.tools ?? []).map((t) => t.name);
-    expect(names).toContain("create_routine");
-    expect(names).toContain("review_draft");
+    expect(names).toContain("local_toolbox");
+    expect(names).not.toContain("create_routine");
+    expect(names).not.toContain("review_draft");
     expect(
       names.some(
         (n) =>
@@ -228,7 +229,16 @@ describe("runBotTurn", () => {
     const b = setup([{ text: "Local" }]);
     b.deps.compactLocal = { appsConfigured: true };
     const second = await runBotTurn(
-      { botId, messages: [userMessage("local2", "Hi")], source: chat },
+      {
+        botId,
+        messages: [
+          userMessage(
+            "local2",
+            "Read Gmail calendar, dedicated inbox email, and ask a specialist for a second opinion",
+          ),
+        ],
+        source: chat,
+      },
       b.deps,
     );
     await second.finished;
@@ -243,6 +253,65 @@ describe("runBotTurn", () => {
     );
   });
 
+  it("discovers a local routine group on demand and executes only the existing read tool", async () => {
+    const { model, deps } = setup(
+      [
+        {
+          toolCall: { toolName: "local_toolbox", input: '{"group":"routine"}' },
+        },
+        { toolCall: { toolName: "list_routines", input: "{}" } },
+        { text: "No routines." },
+      ],
+      { compactLocal: { appsConfigured: false } },
+    );
+    const r = await runBotTurn(
+      {
+        botId,
+        messages: [userMessage("discover", "What have I planned?")],
+        source: chat,
+      },
+      deps,
+    );
+    await r.finished;
+    const names = (idx: number) =>
+      (model.doStreamCalls[idx]?.tools ?? []).map((t) => t.name);
+    expect(names(0)).toContain("local_toolbox");
+    expect(names(0)).not.toContain("list_routines");
+    expect(names(1)).toContain("list_routines");
+    expect(names(1)).not.toContain("mail_request");
+    expect(await r.text).toBe("No routines.");
+    expect(await db.routine.count()).toBe(0);
+  });
+  it("uses only the explicitly requested local routine list schema, and honors no tools", async () => {
+    const a = setup([{ text: "None." }], {
+      compactLocal: { appsConfigured: false },
+    });
+    const first = await runBotTurn(
+      {
+        botId,
+        messages: [userMessage("list", "List my routines.")],
+        source: chat,
+      },
+      a.deps,
+    );
+    await first.finished;
+    const names = (a.model.doStreamCalls[0]?.tools ?? []).map((t) => t.name);
+    expect(names).toContain("list_routines");
+    expect(names).not.toContain("create_routine");
+    const b = setup([{ text: "OK" }], {
+      compactLocal: { appsConfigured: true },
+    });
+    const second = await runBotTurn(
+      {
+        botId,
+        messages: [userMessage("none", "Reply exactly OK, no tools needed.")],
+        source: chat,
+      },
+      b.deps,
+    );
+    await second.finished;
+    expect(b.model.doStreamCalls[0]?.tools ?? []).toEqual([]);
+  });
   it("offers optional specialist tools only for the main assistant in web chat", async () => {
     for (const [isMain, channel] of [
       [true, "web"],

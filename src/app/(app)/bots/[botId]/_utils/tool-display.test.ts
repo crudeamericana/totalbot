@@ -6,6 +6,15 @@ import {
   toolIconKind,
 } from "~/app/(app)/bots/[botId]/_utils/tool-display";
 
+it("labels the local capability check without claiming an external action", () => {
+  expect(describeTool("local_toolbox", { group: "routine" }, "running")).toBe(
+    "Checking available tools",
+  );
+  expect(describeTool("local_toolbox", { group: "routine" }, "done")).toBe(
+    "Checked available tools",
+  );
+  expect(toolIconKind("local_toolbox", [])).toBe("search");
+});
 describe("describeTool", () => {
   it("uses the bot's stated thought, and plain words for known steps", () => {
     expect(
