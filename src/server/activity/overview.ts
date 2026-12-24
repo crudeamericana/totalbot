@@ -173,7 +173,11 @@ export async function activityOverview(
     })),
     ...mailActions.map((r) => ({
       id: r.id,
-      title: r.sendVersion ? "Email draft" : "Inbox read",
+      title: r.sendVersion
+        ? r.state === "succeeded"
+          ? "Email accepted by provider"
+          : "Email draft"
+        : "Inbox read",
       state:
         r.state === "waiting_approval" && r.expiresAt <= now
           ? "expired"
