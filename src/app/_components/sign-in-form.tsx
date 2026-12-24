@@ -29,7 +29,9 @@ const defaultValues: SignInFormValues = {
 };
 
 /** Email and password sign-in, with a switch to create an account; success reloads the page signed in. */
-export function SignInForm() {
+export function SignInForm({
+  freeStarter = false,
+}: { freeStarter?: boolean } = {}) {
   const router = useRouter();
   const form = useForm({
     resolver: zodResolver(signInFormInput),
@@ -42,11 +44,14 @@ export function SignInForm() {
   const submit = form.handleSubmit(async (values) => {
     const { error } =
       values.mode === "createAccount"
-        ? await authClient.signUp.email({
-            name: values.name,
-            email: values.email,
-            password: values.password,
-          }, { headers: { "x-zipbot-signup-code": values.setupCode ?? "" } })
+        ? await authClient.signUp.email(
+            {
+              name: values.name,
+              email: values.email,
+              password: values.password,
+            },
+            { headers: { "x-zipbot-signup-code": values.setupCode ?? "" } },
+          )
         : await authClient.signIn.email({
             email: values.email,
             password: values.password,
@@ -105,9 +110,19 @@ export function SignInForm() {
           {creatingAccount ? (
             <Field invalid={errors.setupCode !== undefined}>
               <FieldLabel>Private setup code</FieldLabel>
-              <Input type="password" autoComplete="off" spellCheck={false} {...form.register("setupCode")} />
-              <p className="text-sm text-muted-foreground">Find this in your ZipBot installer. You'll only need it to create an account.</p>
-              {errors.setupCode?.message ? <FieldError match>{errors.setupCode.message}</FieldError> : null}
+              <Input
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                {...form.register("setupCode")}
+              />
+              <p className="text-muted-foreground text-sm">
+                Find this in your ZipBot installer. You'll only need it to
+                create an account.
+              </p>
+              {errors.setupCode?.message ? (
+                <FieldError match>{errors.setupCode.message}</FieldError>
+              ) : null}
             </Field>
           ) : null}
           {errors.root?.message ? (
@@ -115,7 +130,11 @@ export function SignInForm() {
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button type="submit" variant="primary" loading={isSubmitting}>
-              {creatingAccount ? "Create account" : "Sign in"}
+              {creatingAccount
+                ? freeStarter
+                  ? "Create account and connect free AI"
+                  : "Create account"
+                : "Sign in"}
             </Button>
             <Button type="button" variant="ghost" onClick={switchMode}>
               {creatingAccount
