@@ -238,6 +238,7 @@ model User {
   mailActions ZipbotMailAction[]
   usageSettings ZipbotUsageSettings?
   usageDays ZipbotUsageDay[]
+  modelAccess ZipbotModelAccess?
 
   @@unique([email])
   @@map("user")
@@ -470,4 +471,16 @@ model ZipbotMailAction {
   result Json?
   @@unique([ownerId, runId, digest])
   @@index([ownerId, state, createdAt])
+}
+
+model ZipbotModelAccess {
+  ownerId String @id
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  freeSelected Boolean @default(false)
+  sealedKey String?
+  version String
+  stateHash String?
+  sealedVerifier String?
+  sessionHash String?
+  expiresAt DateTime?
 }

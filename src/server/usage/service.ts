@@ -10,8 +10,24 @@ export function usageMode(): "default" | "byok" | "local" {
   if (env.AI_GATEWAY_API_KEY) return "byok";
   return "default";
 }
-const effectiveLimit = (value: number | undefined, mode = usageMode()) =>
-  mode === "default" ? Math.min(value ?? DEFAULT_DAILY_LIMIT, DEFAULT_DAILY_LIMIT) : value ?? DEFAULT_DAILY_LIMIT;
+const freeSelected = async (db: Prisma.TransactionClient, ownerId: string) =>
+  env.ZIPBOT_MODEL_MODE === "openrouter_free" ||
+  !!(
+    await db.zipbotModelAccess.findUnique({
+      where: { ownerId },
+      select: { freeSelected: true },
+    })
+  )?.freeSelected;
+const effectiveLimit = (
+  value: number | undefined,
+  free: boolean,
+  mode = usageMode(),
+) =>
+  free
+    ? Math.min(value ?? 50, 50)
+    : mode === "default"
+      ? Math.min(value ?? DEFAULT_DAILY_LIMIT, DEFAULT_DAILY_LIMIT)
+      : (value ?? DEFAULT_DAILY_LIMIT);
 export const limit = z.number().int().min(1).max(1000);
 export const input = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("status") }),
@@ -32,7 +48,10 @@ const calendar = (now: Date) => {
   reset.setUTCDate(reset.getUTCDate() + 1);
   return { day, resetAt: reset };
 };
-export async function lockUsageOwner(tx: Prisma.TransactionClient, ownerId: string) {
+export async function lockUsageOwner(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+) {
   const rows = await tx.$queryRaw<
     { id: string }[]
   >`SELECT id FROM "user" WHERE id = ${ownerId} FOR UPDATE`;
@@ -46,21 +65,32 @@ export async function reserveWorkInLockedTransaction(
   now = new Date(),
 ) {
   const { day } = calendar(now);
-  const configured = await tx.zipbotUsageSettings.findUnique({where:{ownerId}});
-  const current = await tx.zipbotUsageDay.findUnique({where:{ownerId_day:{ownerId,day}}});
-  if ((current?.admitted ?? 0) >= effectiveLimit(configured?.dailyLimit))
+  const configured = await tx.zipbotUsageSettings.findUnique({
+    where: { ownerId },
+  });
+  const current = await tx.zipbotUsageDay.findUnique({
+    where: { ownerId_day: { ownerId, day } },
+  });
+  if (
+    (current?.admitted ?? 0) >=
+    effectiveLimit(configured?.dailyLimit, await freeSelected(tx, ownerId))
+  )
     throw new DailyUsageLimitError();
   await tx.zipbotUsageDay.upsert({
-    where:{ownerId_day:{ownerId,day}},
-    create:{ownerId,day,admitted:1},
-    update:{admitted:{increment:1}},
+    where: { ownerId_day: { ownerId, day } },
+    create: { ownerId, day, admitted: 1 },
+    update: { admitted: { increment: 1 } },
   });
 }
 
-export async function reserveModelCall(db: PrismaClient, ownerId: string, now = new Date()) {
-  return db.$transaction(async tx=>{
-    await lockUsageOwner(tx,ownerId);
-    await reserveWorkInLockedTransaction(tx,ownerId,now);
+export async function reserveModelCall(
+  db: PrismaClient,
+  ownerId: string,
+  now = new Date(),
+) {
+  return db.$transaction(async (tx) => {
+    await lockUsageOwner(tx, ownerId);
+    await reserveWorkInLockedTransaction(tx, ownerId, now);
   });
 }
 export async function usageStatus(
@@ -69,13 +99,14 @@ export async function usageStatus(
   now = new Date(),
 ) {
   const { day, resetAt } = calendar(now);
-  const [setting, counter] = await Promise.all([
+  const [setting, counter, free] = await Promise.all([
     db.zipbotUsageSettings.findUnique({ where: { ownerId } }),
     db.zipbotUsageDay.findUnique({ where: { ownerId_day: { ownerId, day } } }),
+    freeSelected(db, ownerId),
   ]);
   return {
-    dailyLimit: effectiveLimit(setting?.dailyLimit),
-    mode: usageMode(),
+    dailyLimit: effectiveLimit(setting?.dailyLimit, free),
+    mode: free && usageMode() !== "local" ? "default" : usageMode(),
     admitted: counter?.admitted ?? 0,
     resetAt,
   };
@@ -85,9 +116,13 @@ export async function setDailyLimit(
   ownerId: string,
   value: number,
 ) {
-  const dailyLimit = effectiveLimit(limit.parse(value));
+  const requested = limit.parse(value);
   await db.$transaction(async (tx) => {
     await lockUsageOwner(tx, ownerId);
+    const dailyLimit = effectiveLimit(
+      requested,
+      await freeSelected(tx, ownerId),
+    );
     await tx.zipbotUsageSettings.upsert({
       where: { ownerId },
       create: { ownerId, dailyLimit },

@@ -128,6 +128,13 @@ describe("createBotstackEnv during next build", () => {
     ).toBeUndefined();
   });
 
+  it("allows the explicit card-free setup to boot without a Gateway key", () => {
+    const { AI_GATEWAY_API_KEY: _key, ...withoutKey } = requiredEnv;
+    expect(
+      createBotstackEnv({ ...withoutKey, ZIPBOT_MODEL_MODE: "openrouter_free" })
+        .ZIPBOT_MODEL_MODE,
+    ).toBe("openrouter_free");
+  });
   it("requires the AI Gateway key when there is no OIDC token", () => {
     const { AI_GATEWAY_API_KEY: _key, ...withoutKey } = requiredEnv;
     expect(() => createBotstackEnv(withoutKey)).toThrowError(

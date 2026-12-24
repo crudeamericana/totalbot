@@ -90,6 +90,9 @@ export function AccountMenu({
         <DropdownMenuItem render={<Link href="/app-actions" />}>
           App approvals
         </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/model" />}>
+          Your AI
+        </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/usage" />}>
           Zip Usage
         </DropdownMenuItem>

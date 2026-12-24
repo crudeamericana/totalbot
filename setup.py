@@ -95,16 +95,30 @@ def cloud(directory):
     code,code_path=cloud_signup(directory,state.get("completedSteps",[]))
     if code:
         child_env["ZIPBOT_SIGNUP_CODE"]=code
-    if "keys" not in state.get("completedSteps", []):
-        model = ask("Model access: gateway (Vercel built-in) or byok (your Gateway API key)", "gateway")
-        if model == "byok":
-            key = getpass.getpass("Vercel AI Gateway API key (masked): ").strip()
-            if not key: raise ValueError("Missing AI Gateway key")
-            child_env["AI_GATEWAY_API_KEY"] = key
-        elif model == "gateway":
-            child_env.pop("AI_GATEWAY_API_KEY", None)
-        else:
-            raise ValueError("Choose gateway or byok")
+    # Persist only the non-secret selection; interrupted installs keep the intended provider.
+    mode_path=code_path.with_name(code_path.name+"-mode")
+    if mode_path.exists() or mode_path.is_symlink():
+        model=local_stack.private_read(mode_path).strip()
+    elif "keys" in state.get("completedSteps",[]):
+        model="gateway" # Existing installations retain their provider.
+    else:
+        model=ask("AI: free (no card; connect your OpenRouter account after setup), gateway (existing Vercel AI), or byok (your Gateway key)", "free")
+        if model not in ("free","gateway","byok"):
+            raise ValueError("Choose free, gateway or byok")
+        fd=os.open(mode_path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        with os.fdopen(fd,"w") as file:file.write(model+"\n")
+    if model not in ("free","gateway","byok"):
+        raise ValueError("Invalid saved model choice")
+    child_env["ZIPBOT_MODEL_MODE"]="openrouter_free" if model=="free" else "gateway"
+    if model=="free":
+        child_env.pop("AI_GATEWAY_API_KEY",None)
+        child_env["BOTSTACK_DEFAULT_MODEL"]="openrouter/free"
+    elif model=="byok" and "keys" not in state.get("completedSteps",[]):
+        key=getpass.getpass("Vercel AI Gateway API key (masked): ").strip()
+        if not key:raise ValueError("Missing AI Gateway key")
+        child_env["AI_GATEWAY_API_KEY"]=key
+    elif model=="gateway":
+        child_env.pop("AI_GATEWAY_API_KEY",None)
     run(["pnpm", "--filter", "create-botstack", "exec", "node", "bin/create-botstack.ts",
          "--template", ref, "--dir", str(directory)], env=child_env)
     state = json.loads(state_path.read_text())
@@ -126,11 +140,14 @@ def local_env(managed_urls=None):
             raise ValueError("Existing .env is not private. Restrict it with chmod 600 .env and retry.")
         print("Existing .env retained. Verify dedicated database and Redis before continuing.")
         return
+    model=ask("AI: free (no card; connect after setup) or byok (your existing Gateway API key)", "free")
+    if model not in ("free","byok"):raise ValueError("Choose free or byok")
     values = {
         "DATABASE_URL": managed_urls[0] if managed_urls else getpass.getpass("Dedicated Postgres URL: "),
         "REDIS_URL": managed_urls[1] if managed_urls else getpass.getpass("Redis TCP URL: "),
         "COMPOSIO_API_KEY": getpass.getpass("Composio key (optional; press Enter to skip apps): "),
-        "AI_GATEWAY_API_KEY": getpass.getpass("Your Vercel AI Gateway API key: "),
+        "ZIPBOT_MODEL_MODE": "openrouter_free" if model=="free" else "gateway",
+        **({"AI_GATEWAY_API_KEY":getpass.getpass("Your Vercel AI Gateway API key: ")} if model=="byok" else {}),
         "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
         "ZIPBOT_SIGNUP_CODE": secrets.token_urlsafe(32),
         "BETTER_AUTH_URL": "http://localhost:3000"
@@ -168,7 +185,7 @@ def local_runtime_env(managed_urls=None):
         raise ValueError("An existing .env.local may override this install. Verify and consolidate its settings in the private .env before starting; no migration attempted.")
     private=local_stack.private_read(ROOT/".env")
     requested={}
-    names={"DATABASE_URL","DATABASE_URL_UNPOOLED","REDIS_URL","BETTER_AUTH_URL","BETTER_AUTH_SECRET","AI_GATEWAY_API_KEY","COMPOSIO_API_KEY","ZIPBOT_SIGNUP_CODE"}
+    names={"DATABASE_URL","DATABASE_URL_UNPOOLED","REDIS_URL","BETTER_AUTH_URL","BETTER_AUTH_SECRET","AI_GATEWAY_API_KEY","COMPOSIO_API_KEY","ZIPBOT_SIGNUP_CODE","ZIPBOT_MODEL_MODE"}
     for line in private.splitlines():
         text=line.strip()
         if not text or text.startswith("#") or "=" not in text:continue
@@ -191,7 +208,9 @@ def local_runtime_env(managed_urls=None):
         if explicit.scheme not in ("postgres","postgresql") or not explicit.hostname:raise ValueError("Invalid unpooled database URL")
         if requested["DATABASE_URL_UNPOOLED"]!=requested["DATABASE_URL"] and not confirm("Your private .env specifies a separate direct migration database. Confirm it belongs to this same dedicated ZipBot database"):
             raise ValueError("Migration cancelled")
-    if not requested.get("AI_GATEWAY_API_KEY"):
+    if requested.get("ZIPBOT_MODEL_MODE","gateway") not in ("gateway","openrouter_free"):
+        raise ValueError("Invalid ZIPBOT_MODEL_MODE")
+    if requested.get("ZIPBOT_MODEL_MODE")!="openrouter_free" and not requested.get("AI_GATEWAY_API_KEY"):
         raise ValueError("Local setup needs your private AI_GATEWAY_API_KEY in .env: https://vercel.com/ai-gateway")
     if len(requested.get("BETTER_AUTH_SECRET",""))<32:
         raise ValueError("Local .env needs a private BETTER_AUTH_SECRET of at least 32 characters")
@@ -309,7 +328,7 @@ def main():
     parser.add_argument("--dir", type=Path, default=ROOT.parent / "totalbot-install")
     args = parser.parse_args()
     if args.dry_run:
-        print("No calls or writes. Choose Vercel (GitHub + Vercel sign-in; installer creates project and stores) or local (automatic Docker Postgres/Redis or existing stores, gateway API key). Choose InstaBox device-code login or your own Linux worker. Confirm charges before creation/wake.")
+        print("No calls or writes. Choose Vercel (GitHub + Vercel sign-in; installer creates project and stores) or local (automatic Docker Postgres/Redis or existing stores). Free AI connects after setup; existing Gateway or BYOK is optional. Choose InstaBox device-code login or your own Linux worker. Confirm charges before creation/wake.")
         return
     if not sys.stdin.isatty():
         raise ValueError("Run setup in an interactive terminal; secret prompts must not be redirected")

@@ -18,6 +18,7 @@ import { closeUnsavedRun } from "~/server/agent/_utils/close-unsaved-run";
 import { recordTurnFailure } from "~/server/agent/_utils/record-turn-failure";
 import { updateSoulTool } from "~/server/agent/_utils/update-soul-tool";
 import { userMessageOf } from "~/server/agent/_utils/user-message-of";
+import { db as defaultDb } from "~/server/db";
 import { defaultAgentDeps, type AgentDeps } from "~/server/agent/agent-deps";
 import { buildTools } from "~/server/agent/build-tools";
 import { TurnStoppedError } from "~/server/agent/errors";
@@ -53,13 +54,13 @@ export const runBotTurn = async (
   },
   deps?: AgentDeps,
 ) => {
-  const agentDeps = deps ?? (await defaultAgentDeps());
-  const { db } = agentDeps;
+  const db = deps?.db ?? defaultDb;
   const bot = await db.bot.findUnique({
     where: { id: input.botId },
     include: { owner: { select: { name: true } } },
   });
   if (bot === null) throw new NotFoundError("bot");
+  const agentDeps = deps ?? (await defaultAgentDeps(bot.ownerId));
   const runFields = runFieldsOf(bot.id, input.source);
   const channel =
     input.source.kind === "chat" && input.source.channel !== "web"

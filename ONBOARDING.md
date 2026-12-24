@@ -64,3 +64,30 @@ and status, cancellation and owner controls remain available. Actual provider
 free credits/limits and costs are independent and are not inferred from this bar.
 Local/BYOK users see their own safety allowance and may adjust it; local compute
 does not automatically provide local model inference.
+
+### Start with free AI (no payment card required for inference)
+
+Choose **free** (the default) in `python setup.py`. The wizard prepares the
+installation; the provider's official account sign-in is still required.
+After creating your ZipBot account, click **Connect free AI**, authorize
+OpenRouter, then Continue to ZipBot. No API key copying and no payment card
+for the OpenRouter free plan. Separate Vercel/Neon/Redis sign-ins and quotas
+still apply for hosted setup; local mode is also available.
+
+ZipBot uses only the documented `openrouter/free` model, requests $0 pricing
+and excludes providers that collect data. No paid fallback, paid tool plugin,
+or automatic subscription. A provider can reject requests if no eligible model
+is available. The free plan documents 50 requests/day; actual account limits,
+availability and other usage may be more restrictive. Zip Usage caps free
+admissions at 50 work steps/day, including approved app/email/computer work.
+The encrypted per-owner credential is exchanged using one-time, session-bound
+PKCE, not kept in browser storage or logs. Disconnect removes ZipBot's local
+credential; revoke the issued key in OpenRouter settings for complete revocation.
+Existing Gateway users may retain their existing model or explicitly switch.
+Free inference is not guaranteed unlimited, and customer data requests are
+processed by the chosen model provider under its privacy terms.
+
+References: https://openrouter.ai/pricing,
+https://openrouter.ai/docs/guides/overview/auth/oauth,
+https://openrouter.ai/docs/cookbook/get-started/free-models-router-playground,
+https://openrouter.ai/docs/guides/routing/provider-selection
