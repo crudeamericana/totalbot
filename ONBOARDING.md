@@ -1,6 +1,6 @@
 # Start here
 
-**Already have a running ZipBot website?** Sign in and click **Start ZipBot**. No model, computer or email setup is needed in the web app to begin chatting, as long as your install already has model access. Connect optional tools through **Account → Get started**.
+**Already have a running ZipBot website?** Sign in. On a new installation choose **Quick Start**, then connect OpenRouter and choose **Do it later**. A previously connected installation can go straight to chat. No computer or email setup is required. Connect optional tools through **Account → Get started**.
 
 **Installing ZipBot yourself?** Use the guided wizard below. It is a developer setup today; a downloadable one-click desktop installer will come later.
 
@@ -14,14 +14,17 @@ On Windows prefer WSL Linux for the local worker. The wizard is interactive and 
 
 ## Control plane
 
-- **Vercel (default):** install Git and [GitHub CLI](https://cli.github.com/). The bundled ZipBot installer (derived from Botstack) signs into GitHub and Vercel using their official interactive authentication, creates your own private repository and Vercel project, and connects Postgres and Redis. You do **not** need a pre-created Vercel project. Choose a fresh project name; do not reuse a production/customer database. Read provider terms, costs and runtime support. The upstream installer offers existing database URLs or marketplace provisioning, and lets you skip Composio completely unless you choose Slack. The wizard invokes the imported ZipBot source template, not the stock Botstack repository. On rerun it uses the installer state in the destination folder (default sibling `totalbot-install`, override with `--dir PATH`), and will stop on incompatible ownership rather than take over an unrelated project.
-- **Local (development):** no Vercel or InstaBox login required. Choose **docker** (recommended if Docker with Compose is installed and running) and the wizard generates private credentials, starts its own loopback-only pgvector/Postgres and Redis stores, and waits for health. Or choose **existing** to supply your own dedicated running Postgres/Redis. Either option needs your AI Gateway API key. Composio is optional; press Enter to skip it. Local development starts with web chat only. With confirmation the wizard installs locked dependencies, generates Prisma, migrates the dedicated database, and starts Next bound to loopback. It creates a private ignored .env if absent, never overwrites it. Existing private .env is reused; verify it before migration. On Linux, restrict a preexisting .env with chmod 600 .env. Use `python setup.py --stop-local` to stop only this installation’s Docker stores without deleting volumes or credentials. The wizard never adopts a remote Docker daemon, never replaces an existing .env, and refuses mismatched storage configuration. To prevent accidental migration of another database, the wizard uses reviewed values from its private .env rather than ambient database variables, and stops if an unreviewed .env.local override exists. Docker prerequisites: [official install guide](https://docs.docker.com/get-docker/). Database and Redis ports bind 127.0.0.1 using random credentials; a local Docker daemon administrator can inspect its container configuration. Vercel-specific queues/channels are not certified locally. The Docker path has mocked orchestration checks; a real container runtime smoke is still required.
+- **Vercel (default):** install Git and [GitHub CLI](https://cli.github.com/). The bundled ZipBot installer (derived from Botstack) signs into GitHub and Vercel using their official interactive authentication, creates your own private repository and Vercel project, and connects Postgres and Redis. You do **not** need a pre-created Vercel project. Choose a fresh project name; do not reuse a production/customer database. Free setup selects an explicitly reported Vercel Hobby team (personal, non-commercial use) and asks the Marketplace for an available Free plan with no required payment method, zero quoted costs, and no prepayment. It never selects an existing paid integration plan, switches an integration plan, or opens paid checkout when free allocation is exhausted. If Vercel cannot verify a free plan, choose Local or enter existing dedicated storage URLs after independently confirming their pricing. Composio and external message channels are skipped on a new Quick Start installation. The wizard invokes the imported ZipBot source template, not the stock Botstack repository. On rerun it uses the installer state in the destination folder (default sibling `totalbot-install`, override with `--dir PATH`), and will stop on incompatible ownership rather than take over an unrelated project.
+- **Local (development):** no Vercel or InstaBox login required. Choose **docker** (recommended if Docker with Compose is installed and running) and the wizard generates private credentials, starts its own loopback-only pgvector/Postgres and Redis stores, and waits for health. Or choose **existing** to supply your own dedicated running Postgres/Redis. Either option supports the default OpenRouter sign-in after setup without any API key entry or card; choose BYOK separately if you already have a model API key. Composio is optional; press Enter to skip it. Local development starts with web chat only. With confirmation the wizard installs locked dependencies, generates Prisma, migrates the dedicated database, and starts Next bound to loopback. It creates a private ignored .env if absent, never overwrites it. Existing private .env is reused; verify it before migration. On Linux, restrict a preexisting .env with chmod 600 .env. Use `python setup.py --stop-local` to stop only this installation’s Docker stores without deleting volumes or credentials. The wizard never adopts a remote Docker daemon, never replaces an existing .env, and refuses mismatched storage configuration. To prevent accidental migration of another database, the wizard uses reviewed values from its private .env rather than ambient database variables, and stops if an unreviewed .env.local override exists. Docker prerequisites: [official install guide](https://docs.docker.com/get-docker/). Database and Redis ports bind 127.0.0.1 using random credentials; a local Docker daemon administrator can inspect its container configuration. Vercel-specific queues/channels are not certified locally. The Docker path has mocked orchestration checks; a real container runtime smoke is still required.
 
 ## Model access
 
-Use Vercel's built-in Gateway identity or BYOK with your own [AI Gateway API key](https://vercel.com/ai-gateway). Local hosting needs a Gateway key (or advanced existing official configuration). BYOK for a new Vercel installation is entered at a masked prompt and sent to the provider environment through the existing installer, not stored in the setup state. If interrupted before the keys step completes, the wizard asks again; for already-deployed projects use the Vercel project environment settings and redeploy. This is not support for importing consumer subscription sessions, arbitrary model endpoints, or local inference.
+Quick Start uses the cardless OpenRouter free plan. You can also choose Vercel’s existing Gateway identity or BYOK with your own [AI Gateway API key](https://vercel.com/ai-gateway); these are optional, separate from the free allowance, and provider charges may apply. Local hosting can use OpenRouter. No Gateway key is required for Quick Start. BYOK for a new Vercel installation is entered at a masked prompt and sent to the provider environment through the existing installer, not stored in the setup state. If interrupted before the keys step completes, the wizard asks again; for already-deployed projects use the Vercel project environment settings and redeploy. This is not support for importing consumer subscription sessions, arbitrary model endpoints, or local inference.
 
-## Computer
+## Computer (optional)
+
+The installer defaults to **skip** once the control plane is ready. Start chatting first; connect a computer later only if you need one.
+
 
 - **InstaBox:** install the official InstaBox CLI from [its documentation](https://instabox.sh/docs/reference/cli). The wizard checks login and prompts for the official device-code sign-in if needed. Choose your existing dedicated Linux VM or NEW to create one, only after reviewing charges and confirming. A new machine is created without vault/org secret delivery and retains idle suspension. Select the intended account and machine. The wizard calls the existing bounded worker installer; no SSH credentials or inbound port required. If creation fails ambiguously, check the machine list before trying again.
 - **Local compute:** skip InstaBox completely. Use an existing Linux machine (Windows: WSL Linux). In the local control-plane case, start another terminal and run `python setup.py --worker-only`; for cloud hosting, choose the deployed HTTPS origin. The same bounded outbound worker runs with private device credentials and a separate allowed workspace. Only loopback HTTP is supported for the local control plane. For remote Linux, use a deployed HTTPS control plane.
@@ -34,7 +37,7 @@ The existing [deployment release gates](DEPLOYMENT.md) still apply. The current 
 python -B -m unittest discover -s tools/instabox -v
 ```
 
-Fresh installs default to GPT-5 mini, which is eligible for Vercel AI Gateway free monthly credit as of December 24, 2026. You can choose another model explicitly; check the current model catalog and costs. Existing installs retain their selected model.
+Fresh installations default to the OpenRouter free router; existing Gateway installations retain their chosen model. Gateway is not the cardless route.
 
 ### Private first-account setup
 
@@ -58,7 +61,7 @@ BETTER_AUTH_SECRET to recover a setup code.
 
 ZipBot's default hosted mode displays one daily safety allowance. A reserved
 model step, approved email/app operation, admitted computer job or explicit
-machine wake each uses one step. The default is at most 100 steps per UTC day;
+machine wake each uses one step. The default free-router cap is at most 50 steps per UTC day (up to 150 only for an eligible optional developer/business Groq connection);
 no automatic plan upgrade or paid checkout. Already admitted jobs can finish,
 and status, cancellation and owner controls remain available. Actual provider
 free credits/limits and costs are independent and are not inferred from this bar.
@@ -96,13 +99,12 @@ https://openrouter.ai/docs/guides/routing/provider-selection
 
 After private account creation, choose Quick Start (recommended), BYOK, or
 Local. Quick Start authorizes the free model router, then opens an optional
-capacity screen: Groq can be connected with one account-owned key (validated
+capacity screen: eligible developer/business Groq accounts can be connected with one account-owned key (validated
 using its read-only model list, no inference at connection time). Choose
 **Do it later** to start immediately. Cloudflare is listed as unavailable
 until we can validate its free plan safely.
 
-Groq users explicitly confirm the account is on the non-billing Free plan
-and accept its data handling; the public API cannot attest the billing tier.
+Groq's [Services Agreement](https://console.groq.com/docs/legal/services-agreement) excludes direct consumer use. Eligible developers/businesses explicitly confirm this use and that their account is on the non-billing Free plan, and accept its data handling; the public API cannot attest the billing tier.
 Reconfirm every 30 days and disconnect before upgrading. ZipBot caps Groq
 at 100 model requests per owner per UTC day, pins GPT-OSS 20B on-demand,
 and permits only local function tools. No paid or provider-hosted tools,
@@ -128,3 +130,26 @@ and the only tool-capable zero-price entry was community-hosted. ZipBot does
 not connect a personal assistant's data to that unverified endpoint.
 Pollinations is marked unavailable until a suitable official model and a
 verifiably Quest-only credential exist. No card/signup request is shown.
+
+### No card at the front gate
+
+ZipBot does not collect card details, initiate automatic top-ups or open paid
+checkout in its default installer. Supported no-card plans are not unlimited:
+
+- [Vercel Hobby](https://vercel.com/docs/plans/hobby) is personal and non-commercial; select Local if you don't want cloud infrastructure accounts. Commercial hosting may require a different plan.
+- [Neon Free](https://neon.com/pricing) and [Upstash Redis Free](https://upstash.com/docs/redis/overall/billing) do not require cards. In hosted setup ZipBot checks the actual Marketplace plan returned by [Vercel's billing-plan API](https://vercel.com/docs/rest-api/integrations/list-integration-billing-plans) before creating stores. A free plan unavailable or ambiguous means stop, not upgrade.
+- On resume, an existing store can have changed outside ZipBot. Confirm its current no-billing Free plan before reusing it. Provider pricing, free allowances, and upgrades made outside ZipBot are independent; Upstash warns adding a first payment method can convert existing free resources to paid. Keep billing disabled if you want to stay free.
+- Existing dedicated database URLs are owner-managed. Their billing is not independently attested. Local storage is the cloud-free alternative.
+- Advanced hosted plans are explicitly opt-in: `python setup.py --allow-paid-infra`. The terminal asks for confirmation; this does not add payment details itself.
+- OpenRouter is first; optional eligible developer/business Groq requires explicit consent and is hidden behind the relevant connection choice. Older pricing-only Groq confirmations are suspended until reconfirmed. No actual capacity is advertised for ineligible or disconnected accounts.
+
+Additional provider evaluation: Cloudflare Workers AI Free stops at its daily
+allocation, but a supported API did not establish the account's current
+Workers Free plan reliably. Puter's free monthly allowance is unspecified and
+an app's authorization includes more than inference; no secure, inference-only
+server credential or enforceable no-billing allowance was established. Kado
+managed inference may retain prompts and inject sponsored context and its
+docs exclude unattended batch/enterprise workloads; it is not appropriate
+for ZipBot's personal-agent default. Pollinations currently has no official
+free tool-capable model. None is enabled and no owner account signup is
+requested for them. Revisit if provider terms, billing and security permit.

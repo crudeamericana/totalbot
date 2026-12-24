@@ -284,6 +284,16 @@ export const defaultSteps: StepTable = {
     ctx.stores = await ensureStores({
       dir: earlier(ctx.dir, "preflight"),
       answers: earlier(ctx.answers, "preflight"),
+      freeOnly: ctx.env.ZIPBOT_FREE_SETUP === "1",
+      confirmExistingFree: async (label, name) =>
+        !ctx.args.yes &&
+        (await ctx.prompt.select({
+          message: `Check ${label} store ${name} in Vercel. Is it still on its no-billing Free plan?`,
+          options: [
+            { value: "stop", label: "Stop; I need to check" },
+            { value: "free", label: "Yes, confirmed Free with no card" },
+          ],
+        })) === "free",
       vercel: {
         teamId: vercel.teamId,
         teamSlug: vercel.teamSlug,

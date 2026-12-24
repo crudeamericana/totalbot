@@ -87,10 +87,27 @@ describe("model access owner API", () => {
     expect(
       (await POST(req({ action: "byok", key, confirmed: false }))).status,
     ).toBe(400);
+    expect(
+      (await POST(req({ action: "groq", key, confirmed: true }))).status,
+    ).toBe(400);
+    expect(
+      (
+        await POST(
+          req({
+            action: "groq",
+            key,
+            confirmed: true,
+            eligibleDeveloper: false,
+          }),
+        )
+      ).status,
+    ).toBe(400);
     expect(m.groq).not.toHaveBeenCalled();
     expect(m.byok).not.toHaveBeenCalled();
     m.status.mockResolvedValue({ mode: "free", groqConnected: true });
-    const res = await POST(req({ action: "groq", key, confirmed: true }));
+    const res = await POST(
+      req({ action: "groq", key, confirmed: true, eligibleDeveloper: true }),
+    );
     expect(res.status).toBe(200);
     expect(await res.text()).not.toContain(key);
     expect(m.groq).toHaveBeenCalledExactlyOnceWith(
@@ -98,6 +115,7 @@ describe("model access owner API", () => {
       "owner",
       key,
       "fixture-secret",
+      true,
       true,
     );
   });

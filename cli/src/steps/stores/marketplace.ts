@@ -11,9 +11,11 @@ import {
   isStoreLimit,
   suspendedStoreCountStatus,
 } from "./_utils/is-store-limit.ts";
+import { chooseFreePlan } from "./_utils/free-plan.ts";
 import { pollUntil } from "./_utils/poll-until.ts";
 import { storeKinds, type StoreKind } from "./_utils/store-kinds.ts";
 import {
+  billingPlansSchema,
   createdStoreSchema,
   installsSchema,
   productsSchema,
@@ -39,6 +41,8 @@ export type MarketplaceInput = {
   }) => Promise<boolean>;
   pollIntervalMs: number;
   pollTimeoutMs: number;
+  freeOnly?: boolean;
+  confirmExistingFree?: (label: string, name: string) => Promise<boolean>;
 };
 
 /**
@@ -106,6 +110,14 @@ export async function ensureMarketplaceStore(
       fix: `Create ${name} yourself at https://vercel.com/${vercel.teamSlug}/~/stores on a plan you choose, delete ${config.unused} there, or ${config.useExisting}. Then run setup again.`,
       cause,
     });
+  const freeUnavailable = (cause?: Error) =>
+    new SetupError({
+      step: "stores",
+      userMessage: `No verified no-card Free plan for ${config.label}`,
+      why: "ZipBot will not choose a paid plan, change an installed integration's plan, or open paid checkout in free setup.",
+      fix: `Choose Local (no cloud storage accounts), or ${config.useExisting} after verifying its own plan. Then rerun setup. Advanced hosting is separately opt-in.`,
+      cause,
+    });
   const notOurs = new SetupError({
     step: "stores",
     userMessage: `A store named ${name} already exists on your Vercel team and ZipBot didn't create it`,
@@ -144,6 +156,13 @@ export async function ensureMarketplaceStore(
         throw unusable(`its status is ${found.status}`);
       if (found.usageQuotaExceeded === true)
         throw unusable("its usage quota is exceeded");
+      // The storage list doesn't attest a resumed resource's current billing
+      // plan. Never infer that it remained free after a provider-side upgrade.
+      if (
+        input.freeOnly &&
+        !(await input.confirmExistingFree?.(config.label, name))
+      )
+        throw freeUnavailable();
       if (record.status !== "created")
         await recordCreated(dir, "stores", config.resourceKind, name, found.id);
       return found.id;
@@ -173,6 +192,26 @@ export async function ensureMarketplaceStore(
           `products: ${products.map((p) => p.slug ?? p.id).join(", ")}`,
         ),
       });
+    let freePlanId: string | undefined;
+    if (input.freeOnly) {
+      const params = new URLSearchParams({
+        integrationConfigurationId: install.id,
+        metadata: JSON.stringify(config.metadata),
+        source: "marketplace",
+        teamId: vercel.teamId,
+      });
+      const { plans } = await request("vercel", {
+        ...call,
+        method: "GET",
+        path: `/v1/integrations/integration/${encodeURIComponent(config.integration)}/products/${encodeURIComponent(product.slug ?? product.id)}/plans?${params}`,
+        schema: billingPlansSchema,
+      }).catch((cause: Error) => {
+        throw freeUnavailable(cause);
+      });
+      const verified = chooseFreePlan(plans, install.billingPlan?.id);
+      if (!verified) throw freeUnavailable();
+      freePlanId = verified.id;
+    }
     await recordIntent(dir, "stores", config.resourceKind, name);
     const created = await request("vercel", {
       ...call,
@@ -185,9 +224,11 @@ export async function ensureMarketplaceStore(
           product?.slug ?? product?.id ?? config.integration,
         source: "cli",
         metadata: config.metadata,
-        ...(install.billingPlan?.scope === "installation"
-          ? { billingPlanId: install.billingPlan.id }
-          : {}),
+        ...(freePlanId !== undefined
+          ? { billingPlanId: freePlanId }
+          : install.billingPlan?.scope === "installation"
+            ? { billingPlanId: install.billingPlan.id }
+            : {}),
       },
       schema: createdStoreSchema,
       attempts: 1,
@@ -204,6 +245,7 @@ export async function ensureMarketplaceStore(
       throw error;
     });
     if ("limit" in created) {
+      if (input.freeOnly) throw freeUnavailable(created.limit);
       const checkout = `https://vercel.com/${vercel.teamSlug}/~/integrations/checkout/${config.integration}?${new URLSearchParams(
         {
           productSlug: config.productSlug,
@@ -229,7 +271,10 @@ export async function ensureMarketplaceStore(
       await recordCreated(dir, "stores", config.resourceKind, name, made.id);
       return made.id;
     }
-    if (created.store.status === suspendedStoreCountStatus) throw limitError();
+    if (created.store.status === suspendedStoreCountStatus) {
+      if (input.freeOnly) throw freeUnavailable();
+      throw limitError();
+    }
     await recordCreated(
       dir,
       "stores",

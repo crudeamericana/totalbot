@@ -73,3 +73,31 @@ describe("vercelSignIn", () => {
     expect(asked).toEqual(["Which Vercel team should own the project?"]);
   });
 });
+
+describe("cardless hosting", () => {
+  it("filters out paid and unverified teams before prompting", async () => {
+    vercel.listVercelTeams.mockResolvedValue([
+      vercel.team("paid"),
+      { ...vercel.team("unknown"), billing: null },
+      { ...vercel.team("free"), billing: { plan: "hobby" } },
+    ]);
+    await expect(signIn({ ZIPBOT_FREE_SETUP: "1" })).resolves.toMatchObject({
+      teamId: "free",
+      plan: "hobby",
+    });
+  });
+  it("stops an explicitly selected paid team", async () => {
+    vercel.readVercelTeam.mockResolvedValue(vercel.team("paid"));
+    await expect(
+      signIn({ ZIPBOT_FREE_SETUP: "1", VERCEL_TEAM_ID: "paid" }),
+    ).rejects.toMatchObject({
+      userMessage: expect.stringContaining("confirmed Vercel Hobby team"),
+    });
+  });
+  it("stops an account without a verified Hobby team", async () => {
+    vercel.listVercelTeams.mockResolvedValue([vercel.team("paid")]);
+    await expect(signIn({ ZIPBOT_FREE_SETUP: "1" })).rejects.toMatchObject({
+      userMessage: expect.stringContaining("confirmed Vercel Hobby team"),
+    });
+  });
+});
