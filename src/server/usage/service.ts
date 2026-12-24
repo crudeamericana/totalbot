@@ -10,22 +10,45 @@ export function usageMode(): "default" | "byok" | "local" {
   if (env.AI_GATEWAY_API_KEY) return "byok";
   return "default";
 }
-const freeSelected = async (db: Prisma.TransactionClient, ownerId: string) =>
-  env.ZIPBOT_MODEL_MODE === "openrouter_free" ||
-  !!(
-    await db.zipbotModelAccess.findUnique({
-      where: { ownerId },
-      select: { freeSelected: true },
-    })
-  )?.freeSelected;
+const allowance = async (db: Prisma.TransactionClient, ownerId: string) => {
+  const row = await db.zipbotModelAccess.findUnique({
+    where: { ownerId },
+    select: {
+      byokSelected: true,
+      freeSelected: true,
+      sealedKey: true,
+      groqSealedKey: true,
+      groqConfirmedAt: true,
+    },
+  });
+  const free =
+    !row?.byokSelected &&
+    (env.ZIPBOT_MODEL_MODE === "openrouter_free" || !!row?.freeSelected);
+  const groq =
+    free &&
+    !!row?.groqSealedKey &&
+    !!row.groqConfirmedAt &&
+    Date.now() - row.groqConfirmedAt.getTime() < 30 * 86400000;
+  const cap = free
+    ? (row?.sealedKey ? 50 : groq ? 0 : 50) + (groq ? 100 : 0)
+    : null;
+  const mode =
+    usageMode() === "local"
+      ? "local"
+      : free
+        ? "default"
+        : row?.byokSelected
+          ? "byok"
+          : usageMode();
+  return { cap, mode, free, openrouter: free && !!row?.sealedKey, groq };
+};
 const effectiveLimit = (
   value: number | undefined,
-  free: boolean,
-  mode = usageMode(),
+  plan: Awaited<ReturnType<typeof allowance>>,
 ) =>
-  free
-    ? Math.min(value ?? 50, 50)
-    : mode === "default"
+  plan.cap !== null
+    ? Math.min(value ?? plan.cap, plan.cap)
+    : plan.mode === "default"
       ? Math.min(value ?? DEFAULT_DAILY_LIMIT, DEFAULT_DAILY_LIMIT)
       : (value ?? DEFAULT_DAILY_LIMIT);
 export const limit = z.number().int().min(1).max(1000);
@@ -73,7 +96,7 @@ export async function reserveWorkInLockedTransaction(
   });
   if (
     (current?.admitted ?? 0) >=
-    effectiveLimit(configured?.dailyLimit, await freeSelected(tx, ownerId))
+    effectiveLimit(configured?.dailyLimit, await allowance(tx, ownerId))
   )
     throw new DailyUsageLimitError();
   await tx.zipbotUsageDay.upsert({
@@ -99,14 +122,43 @@ export async function usageStatus(
   now = new Date(),
 ) {
   const { day, resetAt } = calendar(now);
-  const [setting, counter, free] = await Promise.all([
+  const [setting, counter, plan] = await Promise.all([
     db.zipbotUsageSettings.findUnique({ where: { ownerId } }),
     db.zipbotUsageDay.findUnique({ where: { ownerId_day: { ownerId, day } } }),
-    freeSelected(db, ownerId),
+    allowance(db, ownerId),
   ]);
+  const providerRows = plan.free
+    ? await db.zipbotProviderDay.findMany({ where: { ownerId, day } })
+    : [];
+  const providerLimits = plan.free
+    ? (
+        [
+          { id: "openrouter", active: plan.openrouter, limit: 50 },
+          { id: "groq", active: plan.groq, limit: 100 },
+        ] as const
+      )
+        .filter((p) => p.active)
+        .map((p) => {
+          const row = providerRows.find((r) => r.provider === p.id);
+          return {
+            provider: p.id,
+            admitted: row?.admitted ?? 0,
+            limit: p.limit,
+            blocked: !!row?.blockedUntil && row.blockedUntil > now,
+          };
+        })
+    : [];
   return {
-    dailyLimit: effectiveLimit(setting?.dailyLimit, free),
-    mode: free && usageMode() !== "local" ? "default" : usageMode(),
+    ...(plan.free
+      ? {
+          providerLimits,
+          aiPaused:
+            providerLimits.length > 0 &&
+            providerLimits.every((p) => p.blocked || p.admitted >= p.limit),
+        }
+      : {}),
+    dailyLimit: effectiveLimit(setting?.dailyLimit, plan),
+    mode: plan.mode,
     admitted: counter?.admitted ?? 0,
     resetAt,
   };
@@ -119,10 +171,7 @@ export async function setDailyLimit(
   const requested = limit.parse(value);
   await db.$transaction(async (tx) => {
     await lockUsageOwner(tx, ownerId);
-    const dailyLimit = effectiveLimit(
-      requested,
-      await freeSelected(tx, ownerId),
-    );
+    const dailyLimit = effectiveLimit(requested, await allowance(tx, ownerId));
     await tx.zipbotUsageSettings.upsert({
       where: { ownerId },
       create: { ownerId, dailyLimit },

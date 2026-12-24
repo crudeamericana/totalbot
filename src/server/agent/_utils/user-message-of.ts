@@ -6,11 +6,14 @@ import { toTRPCError } from "~/server/errors";
 export const userMessageOf = (error: unknown) => {
   if (
     APICallError.isInstance(error) &&
-    error.url === "https://openrouter.ai/api/v1/chat/completions"
+    [
+      "https://openrouter.ai/api/v1/chat/completions",
+      "https://api.groq.com/openai/v1/chat/completions",
+    ].includes(error.url)
   ) {
     return error.statusCode === 429 || error.statusCode === 402
-      ? "Free AI reached its provider limit. Try again later. No paid model was used."
-      : "Free AI is unavailable right now. No paid model was used.";
+      ? "Free AI reached its provider limit. Start a new request to use another connected provider, or wait for reset. No paid fallback was used."
+      : "Free AI is unavailable right now. No paid fallback was used.";
   }
   return toTRPCError(error).message;
 };

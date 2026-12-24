@@ -8,7 +8,10 @@ export async function GET(req: Request) {
     new Response(null, {
       status: 303,
       headers: {
-        Location: new URL(ok ? "/" : "/model?connection=retry", origin).href,
+        Location: new URL(
+          ok ? "/model/extras" : "/model?connection=retry",
+          origin,
+        ).href,
         "Cache-Control": "no-store",
         "Referrer-Policy": "no-referrer",
       },

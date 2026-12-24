@@ -5,6 +5,10 @@ const m = vi.hoisted(() => ({
   status: vi.fn(),
   disconnect: vi.fn(),
   gateway: vi.fn(),
+  groq: vi.fn(),
+  byok: vi.fn(),
+  disconnectGroq: vi.fn(),
+  disconnectByok: vi.fn(),
 }));
 vi.mock("~/server/better-auth", () => ({
   auth: { api: { getSession: m.session } },
@@ -22,6 +26,10 @@ vi.mock("~/server/model-access/service", () => ({
   status: m.status,
   disconnectFree: m.disconnect,
   selectExistingGateway: m.gateway,
+  connectGroq: m.groq,
+  connectByok: m.byok,
+  disconnectGroq: m.disconnectGroq,
+  disconnectByok: m.disconnectByok,
 }));
 import { POST } from "./route";
 const req = (data: unknown, origin = "https://zip.example") =>
@@ -69,6 +77,28 @@ describe("model access owner API", () => {
       "session-1",
       "https://zip.example",
       "fixture-secret",
+    );
+  });
+  it("requires explicit confirmation for optional provider and BYOK keys; never echoes them", async () => {
+    const key = "gsk_synthetic-fixture-key-000000000";
+    expect(
+      (await POST(req({ action: "groq", key, confirmed: false }))).status,
+    ).toBe(400);
+    expect(
+      (await POST(req({ action: "byok", key, confirmed: false }))).status,
+    ).toBe(400);
+    expect(m.groq).not.toHaveBeenCalled();
+    expect(m.byok).not.toHaveBeenCalled();
+    m.status.mockResolvedValue({ mode: "free", groqConnected: true });
+    const res = await POST(req({ action: "groq", key, confirmed: true }));
+    expect(res.status).toBe(200);
+    expect(await res.text()).not.toContain(key);
+    expect(m.groq).toHaveBeenCalledExactlyOnceWith(
+      {},
+      "owner",
+      key,
+      "fixture-secret",
+      true,
     );
   });
 });

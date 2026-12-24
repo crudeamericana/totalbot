@@ -8,11 +8,29 @@ import {
   startFree,
   status,
   selectExistingGateway,
+  connectGroq,
+  disconnectGroq,
+  connectByok,
+  disconnectByok,
 } from "~/server/model-access/service";
 import { z } from "zod";
-const input = z.strictObject({
-  action: z.enum(["status", "connect", "disconnect", "gateway"]),
-});
+const input = z.union([
+  z.strictObject({
+    action: z.enum([
+      "status",
+      "connect",
+      "disconnect",
+      "gateway",
+      "disconnectGroq",
+      "disconnectByok",
+    ]),
+  }),
+  z.strictObject({
+    action: z.enum(["groq", "byok"]),
+    key: z.string().min(20).max(256),
+    confirmed: z.literal(true),
+  }),
+]);
 export async function POST(req: Request) {
   const send = (value: unknown, status = 200) =>
     Response.json(value, {
@@ -45,6 +63,26 @@ export async function POST(req: Request) {
           env.BETTER_AUTH_SECRET,
         ),
       });
+    if (parsed.data.action === "groq" && "key" in parsed.data)
+      await connectGroq(
+        db,
+        session.user.id,
+        parsed.data.key,
+        env.BETTER_AUTH_SECRET,
+        parsed.data.confirmed,
+      );
+    if (parsed.data.action === "byok" && "key" in parsed.data)
+      await connectByok(
+        db,
+        session.user.id,
+        parsed.data.key,
+        env.BETTER_AUTH_SECRET,
+        parsed.data.confirmed,
+      );
+    if (parsed.data.action === "disconnectGroq")
+      await disconnectGroq(db, session.user.id);
+    if (parsed.data.action === "disconnectByok")
+      await disconnectByok(db, session.user.id);
     if (parsed.data.action === "gateway")
       await selectExistingGateway(db, session.user.id);
     if (parsed.data.action === "disconnect")

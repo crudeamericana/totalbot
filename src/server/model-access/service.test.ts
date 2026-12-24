@@ -19,8 +19,25 @@ import {
   readKey,
   startFree,
   status,
+  connectGroq,
+  disconnectGroq,
+  connectByok,
+  disconnectByok,
+  readByokKey,
+  readGroqKey,
 } from "./service";
-import { freeTransport, FREE_MODEL } from "./model";
+import {
+  freeTransport,
+  FREE_MODEL,
+  GROQ_MODEL,
+  chooseFreeModel,
+  groqTransport,
+} from "./model";
+import {
+  reserveProvider,
+  providerUsage,
+  blockProvider,
+} from "./provider-quota";
 import { setDailyLimit, usageStatus } from "~/server/usage/service";
 const secret = "synthetic-test-secret".padEnd(45, "x");
 const fixtureKey = "sk-or-v1-synthetic-fixture-key-000000000000";
@@ -323,5 +340,165 @@ describe("card-free model access", () => {
       }),
     ).rejects.not.toThrow("private provider response");
     expect(failure).toHaveBeenCalledTimes(1);
+  });
+  it("adds optional Groq fuel only after explicit confirmation and key check, routes new turns without replay", async () => {
+    await connect();
+    const gsk = "gsk_synthetic-groq-key-000000000000";
+    const models = vi.fn(async () =>
+      Response.json({ data: [{ id: GROQ_MODEL }] }),
+    );
+    await expect(
+      connectGroq(t.db, "owner", gsk, secret, false, models),
+    ).rejects.toThrow();
+    expect(models).not.toHaveBeenCalled();
+    await connectGroq(t.db, "owner", gsk, secret, true, models);
+    expect(models).toHaveBeenCalledTimes(1);
+    const [url, init] = models.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe("https://api.groq.com/openai/v1/models");
+    expect(init.method).toBe("GET");
+    expect(await readGroqKey(t.db, "owner", secret)).toBe(gsk);
+    expect(await readGroqKey(t.db, "other", secret)).toBeNull();
+    expect(await usageStatus(t.db, "owner")).toMatchObject({
+      dailyLimit: 150,
+      mode: "default",
+    });
+    expect((await chooseFreeModel(t.db, "owner", secret)).modelId).toBe(
+      FREE_MODEL,
+    );
+    const rejected = vi.fn(
+      async () =>
+        new Response("private provider response", {
+          status: 429,
+          headers: { "Retry-After": "120" },
+        }),
+    );
+    const openrouter = freeTransport(t.db, "owner", secret, rejected);
+    const response = await openrouter(
+      "https://openrouter.ai/api/v1/chat/completions",
+      { method: "POST", body: JSON.stringify({ model: FREE_MODEL }) },
+    );
+    expect(response.status).toBe(429);
+    expect(rejected).toHaveBeenCalledTimes(1);
+    // No dispatch to a second provider inside the failed turn: selection happens on the next turn.
+    expect((await chooseFreeModel(t.db, "owner", secret)).modelId).toBe(
+      GROQ_MODEL,
+    );
+    expect((await providerUsage(t.db, "owner")).openrouter).toMatchObject({
+      admitted: 1,
+      blocked: true,
+    });
+    const g = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => {
+      expect(JSON.parse(init!.body as string)).toMatchObject({
+        model: GROQ_MODEL,
+        service_tier: "on_demand",
+        max_completion_tokens: 2048,
+      });
+      expect(new Headers(init?.headers).get("authorization")).toBe(
+        "Bearer " + gsk,
+      );
+      return Response.json({
+        id: "fixture",
+        object: "chat.completion",
+        created: 1,
+        model: GROQ_MODEL,
+        choices: [
+          {
+            index: 0,
+            message: { role: "assistant", content: "Groq fixture" },
+            finish_reason: "stop",
+          },
+        ],
+        usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 },
+      });
+    });
+    const adapter = createOpenAICompatible({
+      name: "groq-test",
+      baseURL: "https://api.groq.com/openai/v1",
+      fetch: groqTransport(t.db, "owner", secret, g),
+    });
+    expect(
+      (
+        await generateText({
+          model: adapter.chatModel(GROQ_MODEL),
+          prompt: "Synthetic",
+          maxRetries: 0,
+        })
+      ).text,
+    ).toBe("Groq fixture");
+    expect(g).toHaveBeenCalledTimes(1);
+    await expect(
+      groqTransport(
+        t.db,
+        "owner",
+        secret,
+        g,
+      )("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        body: JSON.stringify({
+          model: GROQ_MODEL,
+          tools: [{ type: "web_search" }],
+        }),
+      }),
+    ).rejects.toThrow();
+    expect(g).toHaveBeenCalledTimes(1);
+    await disconnectGroq(t.db, "owner");
+    expect(await readGroqKey(t.db, "owner", secret)).toBeNull();
+    expect(await usageStatus(t.db, "owner")).toMatchObject({ dailyLimit: 50 });
+    await expect(chooseFreeModel(t.db, "owner", secret)).rejects.toThrow();
+  });
+  it("keeps provider caps owner-scoped, atomic and independent of key rotation", async () => {
+    const now = new Date();
+    const day = now.toISOString().slice(0, 10);
+    await t.db.zipbotProviderDay.create({
+      data: { ownerId: "owner", provider: "groq", day, admitted: 99 },
+    });
+    const attempts = await Promise.allSettled(
+      Array.from({ length: 3 }, () =>
+        reserveProvider(t.db, "owner", "groq", now),
+      ),
+    );
+    expect(attempts.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    await reserveProvider(t.db, "other", "groq", now);
+    await reserveProvider(t.db, "owner", "openrouter", now);
+    expect((await providerUsage(t.db, "owner", now)).groq.admitted).toBe(100);
+    expect((await providerUsage(t.db, "other", now)).groq.admitted).toBe(1);
+    await blockProvider(t.db, "owner", "openrouter", 60, now);
+    expect((await providerUsage(t.db, "owner", now)).openrouter.blocked).toBe(
+      true,
+    );
+    expect(
+      (await providerUsage(t.db, "owner", new Date(now.getTime() + 61000)))
+        .openrouter.blocked,
+    ).toBe(false);
+  });
+  it("requires explicit BYOK consent, seals the owner key and disables free-provider dispatch on switch", async () => {
+    await connect();
+    const key = "vck_synthetic-owner-key-000000000";
+    await expect(
+      connectByok(t.db, "owner", key, secret, false),
+    ).rejects.toThrow();
+    await connectByok(t.db, "owner", key, secret, true);
+    expect(await status(t.db, "owner")).toMatchObject({
+      mode: "byok",
+      connected: true,
+    });
+    expect(await readKey(t.db, "owner", secret)).toBeNull();
+    expect(await readByokKey(t.db, "owner", secret)).toBe(key);
+    expect(await readByokKey(t.db, "other", secret)).toBeNull();
+    expect(
+      JSON.stringify(
+        await t.db.zipbotModelAccess.findUnique({
+          where: { ownerId: "owner" },
+        }),
+      ),
+    ).not.toContain(key);
+    await disconnectByok(t.db, "owner");
+    expect(await status(t.db, "owner")).toMatchObject({
+      mode: "free",
+      connected: false,
+    });
   });
 });

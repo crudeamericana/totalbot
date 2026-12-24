@@ -2,9 +2,9 @@ import "server-only";
 import type { BetterMemory } from "@bettermemory/core";
 import { createGateway, type LanguageModel, type ToolSet } from "ai";
 import { env } from "~/env";
-import { status, readKey } from "~/server/model-access/service";
+import { status, readByokKey } from "~/server/model-access/service";
 import {
-  freeModel,
+  chooseFreeModel,
   FreeModelConnectionError,
 } from "~/server/model-access/model";
 import type { PrismaClient } from "~/generated/prisma/client";
@@ -58,9 +58,30 @@ export const defaultAgentDeps = async (
       ? "free"
       : "gateway";
   if (mode === "free") {
-    if (!ownerId || !(await readKey(db, ownerId, env.BETTER_AUTH_SECRET)))
-      throw new FreeModelConnectionError();
-    return { ...base, model: freeModel(db, ownerId, env.BETTER_AUTH_SECRET) };
+    if (!ownerId) throw new FreeModelConnectionError();
+    return {
+      ...base,
+      model: await chooseFreeModel(db, ownerId, env.BETTER_AUTH_SECRET),
+    };
+  }
+  if (mode === "byok") {
+    const key =
+      ownerId && (await readByokKey(db, ownerId, env.BETTER_AUTH_SECRET));
+    if (!key) throw new FreeModelConnectionError();
+    return {
+      ...base,
+      model: createGateway({
+        apiKey: async () => {
+          const current = await readByokKey(
+            db,
+            ownerId!,
+            env.BETTER_AUTH_SECRET,
+          );
+          if (!current) throw new FreeModelConnectionError();
+          return current;
+        },
+      })("openai/gpt-5-mini"),
+    };
   }
   const gateway = createGateway(
     env.AI_GATEWAY_API_KEY ? { apiKey: env.AI_GATEWAY_API_KEY } : {},

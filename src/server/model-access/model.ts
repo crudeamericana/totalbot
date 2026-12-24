@@ -2,7 +2,12 @@ import "server-only";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { PrismaClient } from "~/generated/prisma/client";
 import { BotstackError } from "~/server/errors";
-import { readKey } from "./service";
+import { readKey, readGroqKey, admitFreeProvider } from "./service";
+import {
+  blockProvider,
+  providerUsage,
+  FreeProviderLimit,
+} from "./provider-quota";
 export const FREE_MODEL = "openrouter/free";
 export class FreeModelConnectionError extends BotstackError {
   readonly _tag = "FreeModelConnectionError";
@@ -41,7 +46,7 @@ export function freeTransport(
       body.route
     )
       throw Error("Only the free router is allowed");
-    const key = await readKey(db, ownerId, secret);
+    const key = await admitFreeProvider(db, ownerId, secret, "openrouter");
     if (!key) throw new FreeModelConnectionError();
     body.provider = {
       data_collection: "deny",
@@ -64,6 +69,15 @@ export function freeTransport(
       },
     );
     if (!result.ok) {
+      if (result.status === 429 || result.status === 402)
+        await blockProvider(
+          db,
+          ownerId,
+          "openrouter",
+          result.status === 402
+            ? 86400
+            : Number(result.headers.get("Retry-After")) || 60,
+        );
       // Keep provider error content (which may include user data) out of application logs.
       const message =
         result.status === 429
@@ -87,4 +101,108 @@ export function freeModel(db: PrismaClient, ownerId: string, secret: string) {
     includeUsage: true,
     fetch: freeTransport(db, ownerId, secret),
   }).chatModel(FREE_MODEL);
+}
+
+export const GROQ_MODEL = "openai/gpt-oss-20b";
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+export function groqTransport(
+  db: PrismaClient,
+  ownerId: string,
+  secret: string,
+  transport: typeof fetch = fetch,
+): typeof fetch {
+  return async (input, init) => {
+    if (
+      (typeof input !== "string" && !(input instanceof URL)) ||
+      new URL(input).href !== GROQ_URL ||
+      init?.method !== "POST" ||
+      typeof init.body !== "string"
+    )
+      throw Error("Unexpected Groq request");
+    const body = JSON.parse(init.body);
+    if (
+      body.model !== GROQ_MODEL ||
+      body.models ||
+      body.plugins ||
+      body.route ||
+      body.search_settings ||
+      body.compound_custom ||
+      body.functions ||
+      (body.tools &&
+        (!Array.isArray(body.tools) ||
+          body.tools.some((t: { type?: string }) => t?.type !== "function")))
+    )
+      throw Error(
+        "Only local function tools on the designated Groq model are allowed",
+      );
+    const key = await admitFreeProvider(db, ownerId, secret, "groq");
+    if (!key) throw new FreeModelConnectionError();
+    // Use the ordinary on-demand endpoint, never provider-hosted tools or priority/flex billing.
+    body.service_tier = "on_demand";
+    const requested = body.max_completion_tokens ?? body.max_tokens;
+    body.max_completion_tokens =
+      typeof requested === "number" ? Math.min(requested, 2048) : 2048;
+    delete body.max_tokens;
+    const result = await transport(GROQ_URL, {
+      ...init,
+      headers: {
+        Authorization: "Bearer " + key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (!result.ok) {
+      if (result.status === 429 || result.status === 402)
+        await blockProvider(
+          db,
+          ownerId,
+          "groq",
+          result.status === 402
+            ? 86400
+            : Number(result.headers.get("Retry-After")) || 60,
+        );
+      return Response.json(
+        {
+          error: {
+            message:
+              "Groq is unavailable or limited; no retry or paid fallback was attempted.",
+            type: "free_model_unavailable",
+          },
+        },
+        { status: result.status },
+      );
+    }
+    return result;
+  };
+}
+export function groqModel(db: PrismaClient, ownerId: string, secret: string) {
+  return createOpenAICompatible({
+    name: "zipbot-groq-free",
+    baseURL: "https://api.groq.com/openai/v1",
+    includeUsage: true,
+    fetch: groqTransport(db, ownerId, secret),
+  }).chatModel(GROQ_MODEL);
+}
+export async function chooseFreeModel(
+  db: PrismaClient,
+  ownerId: string,
+  secret: string,
+) {
+  const [router, groq, usage] = await Promise.all([
+    readKey(db, ownerId, secret),
+    readGroqKey(db, ownerId, secret),
+    providerUsage(db, ownerId),
+  ]);
+  if (
+    router &&
+    !usage.openrouter.blocked &&
+    usage.openrouter.admitted < usage.openrouter.limit
+  )
+    return freeModel(db, ownerId, secret);
+  if (groq && !usage.groq.blocked && usage.groq.admitted < usage.groq.limit)
+    return groqModel(db, ownerId, secret);
+  if (!router && !groq) throw new FreeModelConnectionError();
+  throw new FreeProviderLimit();
 }

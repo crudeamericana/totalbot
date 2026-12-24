@@ -5,6 +5,10 @@ import { env } from "~/env";
 import type { PrismaClient } from "~/generated/prisma/client";
 import { seal, unseal } from "~/server/agent-mail/vault";
 import { lockUsageOwner } from "~/server/usage/service";
+import {
+  reserveProviderInLockedTransaction,
+  type FreeProvider,
+} from "./provider-quota";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const rand = () => randomBytes(32).toString("base64url");
 const keyScope = "openrouter-model-key-v1",
@@ -35,14 +39,37 @@ export function checkedOrigin(value: string) {
 export const status = async (db: PrismaClient, ownerId: string) => {
   const row = await db.zipbotModelAccess.findUnique({
     where: { ownerId },
-    select: { freeSelected: true, sealedKey: true },
+    select: {
+      freeSelected: true,
+      sealedKey: true,
+      byokSelected: true,
+      byokSealedKey: true,
+      groqSealedKey: true,
+      groqConfirmedAt: true,
+    },
   });
+  const mode = row?.byokSelected
+    ? "byok"
+    : freeDefault() || row?.freeSelected
+      ? "free"
+      : "gateway";
+  const groqConnected =
+    !!row?.groqSealedKey &&
+    !!row.groqConfirmedAt &&
+    Date.now() - row.groqConfirmedAt.getTime() < 30 * 86400000;
   return {
-    mode: freeDefault() || row?.freeSelected ? "free" : "gateway",
-    connected: !!row?.sealedKey,
+    mode,
+    connected:
+      mode === "byok"
+        ? !!row?.byokSealedKey
+        : !!row?.sealedKey || groqConnected,
+    openrouterConnected: !!row?.sealedKey,
+    groqConnected,
     gatewayAvailable: !freeDefault(),
+    local: env.ZIPBOT_LOCAL_WEB_ONLY === "1",
   } as const;
 };
+
 export async function startFree(
   db: PrismaClient,
   ownerId: string,
@@ -138,6 +165,8 @@ export async function finishFree(
     where: { ownerId, version: pending.version },
     data: {
       freeSelected: true,
+      byokSelected: false,
+      byokSealedKey: null,
       sealedKey: seal(secret, ownerId, keyScope, key),
     },
   });
@@ -153,6 +182,8 @@ export async function disconnectFree(db: PrismaClient, ownerId: string) {
       update: {
         version: randomUUID(),
         freeSelected: true,
+        byokSelected: false,
+        byokSealedKey: null,
         sealedKey: null,
         stateHash: null,
         sealedVerifier: null,
@@ -186,6 +217,10 @@ export async function selectExistingGateway(db: PrismaClient, ownerId: string) {
       update: {
         version: randomUUID(),
         freeSelected: false,
+        byokSelected: false,
+        byokSealedKey: null,
+        groqSealedKey: null,
+        groqConfirmedAt: null,
         sealedKey: null,
         stateHash: null,
         sealedVerifier: null,
@@ -193,5 +228,171 @@ export async function selectExistingGateway(db: PrismaClient, ownerId: string) {
         expiresAt: null,
       },
     });
+  });
+}
+
+const groqScope = "groq-credential-v1",
+  byokScope = "gateway-byok-v1";
+const groqKey = z.string().regex(/^gsk_[A-Za-z0-9_-]{20,200}$/);
+const byokKey = z.string().regex(/^[A-Za-z0-9_.-]{20,256}$/);
+export async function connectGroq(
+  db: PrismaClient,
+  ownerId: string,
+  rawKey: string,
+  secret: string,
+  confirmed: boolean,
+  transport: typeof fetch = fetch,
+) {
+  if (!confirmed) throw Error("Confirm the no-card Free plan");
+  const key = groqKey.parse(rawKey);
+  // The official model-list endpoint validates the key and pinned model without inference.
+  // Billing tier is not exposed by this API; the explicit confirmation remains essential.
+  const response = await transport("https://api.groq.com/openai/v1/models", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + key },
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw Error("Groq key could not be verified");
+  const raw = await response.text();
+  if (raw.length > 262144) throw Error("Groq model list is unavailable");
+  const models = z
+    .object({ data: z.array(z.object({ id: z.string() })).max(1000) })
+    .parse(JSON.parse(raw));
+  if (!models.data.some((m) => m.id === "openai/gpt-oss-20b"))
+    throw Error("Designated model unavailable");
+  await db.$transaction(async (tx) => {
+    await lockUsageOwner(tx, ownerId);
+    const r = await tx.zipbotModelAccess.findUnique({ where: { ownerId } });
+    if (!r?.freeSelected || !r.sealedKey || r.byokSelected)
+      throw Error("Connect OpenRouter first");
+    await tx.zipbotModelAccess.update({
+      where: { ownerId },
+      data: {
+        groqSealedKey: seal(secret, ownerId, groqScope, key),
+        groqConfirmedAt: new Date(),
+      },
+    });
+  });
+}
+export async function disconnectGroq(db: PrismaClient, ownerId: string) {
+  await db.$transaction(async (tx) => {
+    await lockUsageOwner(tx, ownerId);
+    await tx.zipbotModelAccess.updateMany({
+      where: { ownerId },
+      data: { groqSealedKey: null, groqConfirmedAt: null },
+    });
+  });
+}
+export async function readGroqKey(
+  db: PrismaClient,
+  ownerId: string,
+  secret: string,
+) {
+  const r = await db.zipbotModelAccess.findUnique({
+    where: { ownerId },
+    select: {
+      freeSelected: true,
+      byokSelected: true,
+      groqSealedKey: true,
+      groqConfirmedAt: true,
+    },
+  });
+  if (
+    !r?.freeSelected ||
+    r.byokSelected ||
+    !r.groqSealedKey ||
+    !r.groqConfirmedAt ||
+    Date.now() - r.groqConfirmedAt.getTime() >= 30 * 86400000
+  )
+    return null;
+  return unseal(secret, ownerId, groqScope, r.groqSealedKey);
+}
+export async function connectByok(
+  db: PrismaClient,
+  ownerId: string,
+  rawKey: string,
+  secret: string,
+  confirmed: boolean,
+) {
+  if (!confirmed) throw Error("Confirm your own provider's billing");
+  const key = byokKey.parse(rawKey);
+  const data = {
+    version: randomUUID(),
+    byokSelected: true,
+    byokSealedKey: seal(secret, ownerId, byokScope, key),
+    freeSelected: false,
+    sealedKey: null,
+    groqSealedKey: null,
+    groqConfirmedAt: null,
+    stateHash: null,
+    sealedVerifier: null,
+    sessionHash: null,
+    expiresAt: null,
+  };
+  await db.$transaction(async (tx) => {
+    await lockUsageOwner(tx, ownerId);
+    await tx.zipbotModelAccess.upsert({
+      where: { ownerId },
+      create: { ownerId, ...data },
+      update: data,
+    });
+  });
+}
+export async function disconnectByok(db: PrismaClient, ownerId: string) {
+  await db.$transaction(async (tx) => {
+    await lockUsageOwner(tx, ownerId);
+    await tx.zipbotModelAccess.updateMany({
+      where: { ownerId, byokSelected: true },
+      data: {
+        version: randomUUID(),
+        byokSelected: false,
+        byokSealedKey: null,
+        freeSelected: true,
+      },
+    });
+  });
+}
+export async function readByokKey(
+  db: PrismaClient,
+  ownerId: string,
+  secret: string,
+) {
+  const r = await db.zipbotModelAccess.findUnique({
+    where: { ownerId },
+    select: { byokSelected: true, byokSealedKey: true },
+  });
+  if (!r?.byokSelected || !r.byokSealedKey) return null;
+  return unseal(secret, ownerId, byokScope, r.byokSealedKey);
+}
+
+// Atomically verify current selected credential and reserve this provider before dispatch.
+export async function admitFreeProvider(
+  db: PrismaClient,
+  ownerId: string,
+  secret: string,
+  provider: FreeProvider,
+) {
+  return db.$transaction(async (tx) => {
+    await lockUsageOwner(tx, ownerId);
+    const r = await tx.zipbotModelAccess.findUnique({ where: { ownerId } });
+    if (!r?.freeSelected || r.byokSelected) return null;
+    const sealed =
+      provider === "openrouter"
+        ? r.sealedKey
+        : r.groqConfirmedAt &&
+            Date.now() - r.groqConfirmedAt.getTime() < 30 * 86400000
+          ? r.groqSealedKey
+          : null;
+    if (!sealed) return null;
+    const key = unseal(
+      secret,
+      ownerId,
+      provider === "openrouter" ? keyScope : groqScope,
+      sealed,
+    );
+    await reserveProviderInLockedTransaction(tx, ownerId, provider);
+    return key;
   });
 }
