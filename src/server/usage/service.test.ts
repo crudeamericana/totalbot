@@ -6,6 +6,9 @@ import {
   setDailyLimit,
   usageStatus,
   input,
+  usageMode,
+  lockUsageOwner,
+  reserveWorkInLockedTransaction,
 } from "./service";
 describe("durable owner daily model-call cap", () => {
   let t: Awaited<ReturnType<typeof createTestDb>>;
@@ -30,6 +33,7 @@ describe("durable owner daily model-call cap", () => {
       dailyLimit: 2,
       admitted: 0,
       resetAt: next,
+      mode: usageMode(),
     });
     const results = await Promise.allSettled(
       Array.from({ length: 5 }, () => reserveModelCall(t.db, "alpha", now)),
@@ -50,6 +54,22 @@ describe("durable owner daily model-call cap", () => {
       dailyLimit: 2,
       admitted: 1,
     });
+  });
+  it("shares one budget across model and approved work admissions; rollback does not charge", async () => {
+    await setDailyLimit(t.db,"alpha",2);
+    await expect(t.db.$transaction(async tx=>{
+      await lockUsageOwner(tx,"alpha");
+      await reserveWorkInLockedTransaction(tx,"alpha",now);
+      throw Error("rollback");
+    })).rejects.toThrow("rollback");
+    await reserveModelCall(t.db,"alpha",now);
+    await t.db.$transaction(async tx=>{
+      await lockUsageOwner(tx,"alpha");
+      await reserveWorkInLockedTransaction(tx,"alpha",now);
+    });
+    await expect(reserveModelCall(t.db,"alpha",now)).rejects.toThrow(DailyUsageLimitError);
+    expect(await usageStatus(t.db,"alpha",now)).toMatchObject({admitted:2});
+    expect(await usageStatus(t.db,"beta",now)).toMatchObject({admitted:0});
   });
   it("lowered limit stops future calls; invalid or owner override inputs rejected", async () => {
     await reserveModelCall(t.db, "alpha", now);

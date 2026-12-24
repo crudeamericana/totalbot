@@ -1,3 +1,4 @@
+import { DailyUsageLimitError } from "~/server/usage/service";
 import { readComputerBody } from "~/server/computer/body";
 import { auth } from "~/server/better-auth";
 import { db } from "~/server/db";
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
       return Response.json({ ...result, wakeAvailable: !!config }, { headers });
     return Response.json(result, { headers });
   } catch (e) {
+    if (e instanceof DailyUsageLimitError) return Response.json({error:e.userMessage},{status:429,headers});
     return Response.json(
       { error: "Computer request rejected" },
       { status: e instanceof ComputerDenied ? 403 : 500, headers },

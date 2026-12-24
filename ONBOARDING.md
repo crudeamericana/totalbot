@@ -53,3 +53,14 @@ sensitive Vercel environment variable, and restart/redeploy. Existing sessions
 remain valid. If you previously changed the hosted code manually, the old
 local saved code may no longer match; use your current code. Do not alter
 BETTER_AUTH_SECRET to recover a setup code.
+
+### Zip Usage
+
+ZipBot's default hosted mode displays one daily safety allowance. A reserved
+model step, approved email/app operation, admitted computer job or explicit
+machine wake each uses one step. The default is at most 100 steps per UTC day;
+no automatic plan upgrade or paid checkout. Already admitted jobs can finish,
+and status, cancellation and owner controls remain available. Actual provider
+free credits/limits and costs are independent and are not inferred from this bar.
+Local/BYOK users see their own safety allowance and may adjust it; local compute
+does not automatically provide local model inference.

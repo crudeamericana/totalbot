@@ -24,6 +24,7 @@ async function invoke(action: Record<string, unknown>) {
     body: JSON.stringify(action),
     cache: "no-store",
   });
+  if (r.status===429) throw new Error("ZIP_USAGE_FULL");
   if (!r.ok) throw Error("Computer request rejected");
   return r.json() as Promise<unknown>;
 }
@@ -56,8 +57,8 @@ export default function ComputerPage() {
       if (result.enrollment) setEnrollment(result.enrollment);
       if (action.action === "disable") setEnrollment(null);
       await refresh();
-    } catch {
-      setError("Computer request rejected. Refresh before trying again.");
+    } catch (e) {
+      setError(e instanceof Error && e.message==="ZIP_USAGE_FULL" ? "Zip Usage is full today. Wait for the daily reset." : "Computer request rejected. Refresh before trying again.");
     } finally {
       active.current = false;
       setBusy(false);

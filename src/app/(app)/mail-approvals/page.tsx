@@ -33,6 +33,7 @@ async function call(action: Record<string, unknown>) {
     body: JSON.stringify(action),
     cache: "no-store",
   });
+  if (r.status===429) throw new Error("ZIP_USAGE_FULL");
   if (!r.ok) throw Error("Request rejected");
   return r.json() as Promise<unknown>;
 }
@@ -61,10 +62,8 @@ export default function MailApprovals() {
     try {
       await call({ action: "decide", id: a.id, digest: a.digest, approve });
       await refresh();
-    } catch {
-      setError(
-        "Request not confirmed. Refresh and check the provider before trying again.",
-      );
+    } catch (e) {
+      setError(e instanceof Error && e.message==="ZIP_USAGE_FULL" ? "Zip Usage is full today. Wait for the daily reset." : "Request not confirmed. Refresh and check the provider before trying again.");
     } finally {
       active.current = false;
       setBusy(false);

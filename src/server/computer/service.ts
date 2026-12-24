@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { lockUsageOwner, reserveWorkInLockedTransaction } from "~/server/usage/service";
 import type { PrismaClient, Prisma } from "~/generated/prisma/client";
 import type { z } from "zod";
 import {
@@ -87,6 +88,7 @@ export async function ownerAction(
   input: OwnerInput,
 ) {
   return db.$transaction(async (tx) => {
+    if (["wake","create","approve"].includes(input.action)) await lockUsageOwner(tx,ownerId);
     if (input.action === "provision") {
       // Provisioning does not rotate an existing device invisibly.
       if (await lock(tx, ownerId)) return reject();
@@ -146,6 +148,7 @@ export async function ownerAction(
         }))
       )
         return reject();
+      await reserveWorkInLockedTransaction(tx,ownerId);
       await tx.totalbotComputer.update({
         where: { ownerId },
         data: { lastWakeAt: new Date() },
@@ -227,6 +230,7 @@ export async function ownerAction(
         })) >= 20
       )
         return reject();
+      if (!input.requireApproval) await reserveWorkInLockedTransaction(tx,ownerId);
       const state = input.requireApproval ? "waiting_approval" : "queued";
       const job = await tx.totalbotJob.create({
         data: {
@@ -274,6 +278,7 @@ export async function ownerAction(
       payloadDigest(jobPayload.parse(job.payload)) !== input.expectedHash
     )
       return reject();
+    if (input.approved) await reserveWorkInLockedTransaction(tx,ownerId);
     const state = input.approved ? "queued" : "cancelled";
     await tx.totalbotJob.update({
       where: { id: job.id },

@@ -91,7 +91,7 @@ export function AccountMenu({
           App approvals
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/usage" />}>
-          Usage limits
+          Zip Usage
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/mail-approvals" />}>
           Mail approvals
