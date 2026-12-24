@@ -27,17 +27,10 @@ describe("defaultAgentDeps", () => {
     composio.create.mockResolvedValue({ tools: composio.tools });
   });
 
-  it("creates the Composio session waiting for connections, with multi-account on and slackbot off", async () => {
+  it("fails closed without constructing or calling a generic provider session", async () => {
     const deps = await defaultAgentDeps();
-    await deps.composioTools("owner-1");
-    expect(composio.create).toHaveBeenCalledWith(expect.any(String), {
-      toolkits: { disable: ["slackbot"] },
-      manageConnections: { waitForConnections: true },
-      multiAccount: {
-        enable: true,
-        maxAccountsPerToolkit: 5,
-        requireExplicitSelection: true,
-      },
-    });
+    expect(await deps.composioTools("owner-1")).toEqual({});
+    expect(composio.create).not.toHaveBeenCalled();
+    expect(composio.tools).not.toHaveBeenCalled();
   });
 });

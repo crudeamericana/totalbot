@@ -4,14 +4,11 @@ import { createGateway, type LanguageModel, type ToolSet } from "ai";
 import { env } from "~/env";
 import type { PrismaClient } from "~/generated/prisma/client";
 import { db } from "~/server/db";
-import { composioClient } from "~/server/clients/composio";
 import {
   acquireBotLock,
   enforceRateLimit,
   type RateLimitPolicy,
 } from "~/server/clients/rate-limit";
-import { composioSessionConfig } from "~/server/composio/session-config";
-import { composioUserId } from "~/server/identity";
 import { createMemory } from "~/server/memory/memory";
 
 /** Everything a turn talks to, so tests can swap in fakes. */
@@ -33,17 +30,12 @@ const buildDefaultAgentDeps = async (): Promise<AgentDeps> => {
   const gateway = createGateway(
     env.AI_GATEWAY_API_KEY ? { apiKey: env.AI_GATEWAY_API_KEY } : {},
   );
-  const composio = composioClient();
   return {
     db,
     model: gateway(env.BOTSTACK_DEFAULT_MODEL),
-    composioTools: async (ownerId) => {
-      const session = await composio.create(
-        composioUserId(ownerId),
-        composioSessionConfig(),
-      );
-      return session.tools();
-    },
+    // Fail closed while generic provider calls lack exact action approval.
+    // Dynamic tool names and descriptions are not a safe permission boundary.
+    composioTools: async () => ({}),
     memory: await createMemory(db),
     enforceRateLimit,
     acquireBotLock,

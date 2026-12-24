@@ -72,7 +72,9 @@ export default function ComputerPage() {
               : snapshot.computer.disabled
                 ? "Disabled"
                 : snapshot.computer.deviceExpires
-                  ? "Device registered"
+                  ? new Date(snapshot.computer.deviceExpires) > new Date()
+                    ? "Device registered"
+                    : "Device expired; re-enroll"
                   : "Waiting for enrollment"}
         </p>
         {snapshot?.computer?.heartbeat && (
@@ -104,6 +106,33 @@ export default function ComputerPage() {
             Disable computer and cancel queued work
           </button>
         )}
+        {snapshot?.computer && (
+          <button
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Issue a fresh enrollment code and revoke the previous device? Finish or cancel outstanding jobs first.",
+                )
+              )
+                void act({ action: "reenroll" });
+            }}
+          >
+            Re-enroll / replace device
+          </button>
+        )}
+        <p>
+          For an InstaBox Linux machine, use the{" "}
+          <a
+            className="underline"
+            href="https://github.com/crudeamericana/totalbot/blob/main/INSTABOX.md"
+            target="_blank"
+            rel="noreferrer"
+          >
+            one-command setup guide
+          </a>
+          .
+        </p>
         {enrollment && (
           <div>
             <p>

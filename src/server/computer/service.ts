@@ -81,6 +81,29 @@ export async function ownerAction(
       };
     }
     if (!computer) return reject();
+    if (input.action === "reenroll") {
+      // Never move queued work to a different machine silently. Refuse while
+      // any job is nonterminal; the owner must finish/cancel and reconcile first.
+      if (
+        await tx.totalbotJob.count({
+          where: { ownerId, state: { notIn: [...terminal] } },
+        })
+      )
+        return reject();
+      const enrollment = token();
+      await tx.totalbotComputer.update({
+        where: { ownerId },
+        data: {
+          disabled: false,
+          deviceHash: null,
+          deviceExpires: null,
+          heartbeat: null,
+          enrollmentHash: digest(enrollment),
+          enrollmentExpires: expiry(600000),
+        },
+      });
+      return { enrollment, expiresInSeconds: 600 };
+    }
     if (input.action === "disable") {
       await tx.totalbotComputer.update({
         where: { ownerId },

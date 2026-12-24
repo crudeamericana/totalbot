@@ -139,7 +139,7 @@ describe("runBotTurn recording", () => {
         {
           botId,
           messages: [userMessage("u1", "Check mail")],
-          source: { kind: "routine", routineId: "routine-1" },
+          source: chat,
         },
         deps,
       ),

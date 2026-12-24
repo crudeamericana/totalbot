@@ -20,10 +20,12 @@ def commands(machine,origin,seconds):
     setup += [["instabox","cp",str(file),machine+":"+BASE+"/"+file.name] for file in files]
     run=["instabox","exec","--stdin",machine,"--","python3",BASE+"/bootstrap.py","--origin",origin,"--base",BASE,"--workspace",WORKSPACE,"--seconds",str(seconds)]
     return setup,run
-def install(machine,origin,seconds,apply=False,enroll=False):
+def install(machine,origin,seconds,apply=False,enroll=False,replace=False):
     setup,run=commands(machine,origin,seconds)
+    if replace and not enroll:raise ValueError("replace requires enrollment")
     if enroll:
         run=run+["--enroll"]
+    if replace:run=run+["--replace-device"]
     if not apply:
         print("DRY RUN. No InstaBox calls, creation, wake or spend.")
         for cmd in setup+[run]: print(shlex.join(cmd))
@@ -41,6 +43,7 @@ def main():
     p.add_argument("--seconds",type=int,default=30)
     p.add_argument("--apply",action="store_true",help="actually wake/install/run on this existing VM")
     p.add_argument("--enroll",action="store_true",help="explicitly enroll a fresh machine")
+    p.add_argument("--replace-device",action="store_true",help="replace previously enrolled local credential after owner re-enrollment")
     a=p.parse_args()
-    install(a.machine,a.origin,a.seconds,a.apply,a.enroll)
+    install(a.machine,a.origin,a.seconds,a.apply,a.enroll,a.replace_device)
 if __name__=="__main__":main()

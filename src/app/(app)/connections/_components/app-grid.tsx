@@ -9,7 +9,6 @@ import { useRef, useState } from "react";
 
 import { useFinishConnect } from "~/app/_hooks/use-finish-connect";
 import { useShowFailure } from "~/app/_hooks/use-show-failure";
-import { AddMcpServerDialog } from "~/app/(app)/connections/_components/add-mcp-server-dialog";
 import { AppCardList } from "~/app/(app)/connections/_components/app-card-list";
 import { AppGridSkeleton } from "~/app/(app)/connections/_components/app-grid.skeleton";
 import { AppSearch } from "~/app/(app)/connections/_components/app-search";
@@ -88,16 +87,19 @@ export function AppGrid() {
 
   return (
     <>
-      {/* Drawn here, not by the page, so the search it holds sits beside Add MCP server. */}
+      {/* Generic custom app registration is blocked until approval enforcement is available. */}
       <PageHeader
         title="Connections"
         actions={
           <>
             <AppSearch value={text} onChange={change} inputRef={searchInput} />
-            <AddMcpServerDialog />
           </>
         }
       />
+      <p className="text-sm text-ink-secondary">
+        Connected apps can be managed here. Agent execution is disabled until
+        operation-specific approval controls are ready.
+      </p>
       <div className="flex flex-col gap-4">
         {view.kind === "loading" ? <AppGridSkeleton /> : null}
         {view.kind === "error" ? (

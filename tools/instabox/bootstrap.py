@@ -13,16 +13,23 @@ def ensure_scope(base,workspace):
     if private==root or private in root.parents or root in private.parents:
         raise ValueError("worker credential directory and workspace must be disjoint")
     return private,root
-def enroll(origin,base,workspace,secret):
+def enroll(origin,base,workspace,secret,replace=False):
     private,root=ensure_scope(base,workspace)
     file=private/"device"
     # Don't burn a fresh enrollment against an already-installed device.
-    if file.exists() or file.is_symlink():raise ValueError("device already enrolled; use owner-approved re-enrollment")
+    if file.is_symlink() or (file.exists() and not replace):raise ValueError("device already enrolled; use owner-approved re-enrollment")
     result=call(origin,secret,{"action":"enroll"})
     device=result["device"]
     if not isinstance(device,str) or len(device)!=43:raise ValueError("invalid enrollment result")
-    fd=os.open(file,os.O_CREAT|os.O_WRONLY|os.O_EXCL|os.O_NOFOLLOW,0o600)
-    with os.fdopen(fd,"w") as f:f.write(device)
+    import tempfile
+    fd,temp=tempfile.mkstemp(prefix=".device-",dir=private)
+    try:
+        with os.fdopen(fd,"w") as f:f.write(device)
+        # Atomic replacement only following a successful enrollment.
+        if replace:os.replace(temp,file)
+        else:os.link(temp,file);os.unlink(temp)
+    finally:
+        if os.path.exists(temp):os.unlink(temp)
     # No credential or file contents in stdout.
     return root
 def device_credential(base,workspace):
@@ -59,12 +66,14 @@ def main():
     parser.add_argument("--base",required=True)
     parser.add_argument("--workspace",required=True)
     parser.add_argument("--enroll",action="store_true")
+    parser.add_argument("--replace-device",action="store_true")
     parser.add_argument("--seconds",type=int,default=30)
     args=parser.parse_args()
+    if args.replace_device and not args.enroll:raise ValueError("replace requires enrollment")
     if args.enroll:
         code=getpass.getpass("One-use enrollment code: ") if sys.stdin.isatty() else sys.stdin.readline().strip()
         if len(code)!=43:raise ValueError("invalid enrollment code")
-        enroll(args.origin,args.base,args.workspace,code)
+        enroll(args.origin,args.base,args.workspace,code,args.replace_device)
         print("Device enrolled")
     count=run(args.origin,args.base,args.workspace,args.seconds)
     print(f"Worker window finished; jobs processed: {count}")

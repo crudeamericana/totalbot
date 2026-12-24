@@ -130,19 +130,23 @@ export const runBotTurn = async (
     const deliveryFailures: string[] = [];
     // Only a direct owner chat can prepare a file job. Triggers and routines do not
     // receive the computer tools. The approval endpoint, not the model, authorizes effects.
-    const computer =
-      input.source.kind === "chat"
-        ? await db.totalbotComputer.findUnique({
-            where: { ownerId: bot.ownerId },
-            select: { disabled: true, deviceExpires: true },
-          })
-        : null;
+    const directChat = input.source.kind === "chat";
+    const computer = directChat
+      ? await db.totalbotComputer.findUnique({
+          where: { ownerId: bot.ownerId },
+          select: { disabled: true, deviceExpires: true },
+        })
+      : null;
     const tools = buildTools({
-      composio: await agentDeps.composioTools(bot.ownerId),
+      composio: directChat ? await agentDeps.composioTools(bot.ownerId) : {},
       // The app's update_soul replaces OpenClaw's: it writes SOUL.md for either preset and sets the name and look too.
-      memory: Object.fromEntries(
-        Object.entries(memory.tools).filter(([name]) => name !== "update_soul"),
-      ),
+      memory: directChat
+        ? Object.fromEntries(
+            Object.entries(memory.tools).filter(
+              ([name]) => name !== "update_soul",
+            ),
+          )
+        : {},
       bot: {
         ...(computer &&
         !computer.disabled &&
@@ -150,23 +154,29 @@ export const runBotTurn = async (
         computer.deviceExpires > new Date()
           ? computerTools(db, bot, run.id)
           : {}),
-        update_soul: updateSoulTool({
-          db,
-          files: await createMemoryFiles(db),
-          bot: { id: bot.id, ownerId: bot.ownerId },
-        }),
-        ...routineTools({
-          db,
-          bot,
-          enforceRateLimit: agentDeps.enforceRateLimit,
-          now: () => new Date(),
-        }),
-        ...triggerTools({
-          db,
-          bot,
-          enforceRateLimit: agentDeps.enforceRateLimit,
-          now: () => new Date(),
-        }),
+        ...(directChat
+          ? {
+              update_soul: updateSoulTool({
+                db,
+                files: await createMemoryFiles(db),
+                bot: { id: bot.id, ownerId: bot.ownerId },
+              }),
+              ...routineTools({
+                db,
+                bot,
+                enforceRateLimit: agentDeps.enforceRateLimit,
+                now: () => new Date(),
+              }),
+              // Trigger creation and deletion call external services. Until those
+              // have typed approval handlers, expose only the list of existing triggers.
+              list_triggers: triggerTools({
+                db,
+                bot,
+                enforceRateLimit: agentDeps.enforceRateLimit,
+                now: () => new Date(),
+              }).list_triggers,
+            }
+          : {}),
         ...(outputSource?.outputFormat != null &&
           outputSource.outputChannels.length > 0 && {
             deliver_output: deliverOutputTool({

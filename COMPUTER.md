@@ -47,15 +47,13 @@ read/write and SHA-256, not commands, browser automation or external sends.
 - Signed file/object-storage artifacts, permanent measured budget/usage ledger,
   role roster, scoped app permissions and enforceable approval before all
   consequential external actions.
-- Existing upstream generic app tools, channels and custom integrations are
-  not yet hardened for office-wide roles or approval. Do not expose them to
-  customer traffic until those boundaries are implemented and tested.
+- Generic connected-app dispatch and arbitrary custom MCP registration now fail closed. Direct owner chat retains internal routine tools; automated turns cannot change management or memory tools. Connected-app actions require a future typed approval executor. Existing owner-authorized channel delivery remains.
 - Dedicated sandbox for browser/screenshots/commands, job-specific scopes,
   tested cancellation and reliable completion/recovery. Current worker has no
   long-job loop; an expired lease fails closed rather than replaying a possible
   side effect. Cancellation does not undo a running file operation.
 - Enrollment currently expires after 10 minutes; device expires after 24 hours.
-  There is no automated rotation/reenrollment recovery yet. No secrets should
+  Owner-triggered re-enrollment revokes the old credential; automated renewal is not yet available. No secrets should
   appear in jobs, output, chat or logs.
 
 This is an additive internal development increment, not an enterprise security

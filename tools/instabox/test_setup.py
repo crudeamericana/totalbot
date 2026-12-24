@@ -34,4 +34,8 @@ class SetupTests(unittest.TestCase):
             self.assertEqual((base/"device").stat().st_mode&0o777,0o600)
             with self.assertRaises(ValueError):bootstrap.enroll("https://example.test",base,scope,"C"*43)
             with self.assertRaises(ValueError):bootstrap.ensure_scope(scope,scope/"nested")
+            with patch("bootstrap.call",return_value={"device":"C"*43}):
+                bootstrap.enroll("https://example.test",base,scope,"A"*43,replace=True)
+            self.assertEqual(bootstrap.device_credential(base,scope)[0],"C"*43)
+            self.assertEqual((base/"device").stat().st_mode&0o777,0o600)
 if __name__=="__main__":unittest.main()

@@ -109,5 +109,18 @@ describe("durable computer integration", () => {
     await expect(
       workerAction(t.db, deviceA, { action: "lease" }),
     ).rejects.toThrow(ComputerDenied);
+    const rotated = await ownerAction(t.db, "alpha", { action: "reenroll" });
+    if (!rotated || !("enrollment" in rotated))
+      throw Error("missing new enrollment");
+    const device = await workerAction(t.db, rotated.enrollment!, {
+      action: "enroll",
+    });
+    if (!("device" in device)) throw Error("missing replacement device");
+    expect(
+      await workerAction(t.db, device.device!, { action: "lease" }),
+    ).toEqual({ job: null });
+    await expect(
+      workerAction(t.db, deviceA, { action: "lease" }),
+    ).rejects.toThrow(ComputerDenied);
   }, 60000);
 });
