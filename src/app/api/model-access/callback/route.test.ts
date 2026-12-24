@@ -51,9 +51,7 @@ describe("model callback", () => {
       "c",
       "fixture-secret",
     );
-    expect(r.headers.get("Location")).toBe(
-      "https://zip.example/model?connection=connected",
-    );
+    expect(r.headers.get("Location")).toBe("https://zip.example/");
     expect(r.headers.get("Referrer-Policy")).toBe("no-referrer");
   });
 });

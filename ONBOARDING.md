@@ -70,7 +70,7 @@ does not automatically provide local model inference.
 Choose **free** (the default) in `python setup.py`. The wizard prepares the
 installation; the provider's official account sign-in is still required.
 After creating your ZipBot account, click **Connect free AI**, authorize
-OpenRouter, then Continue to ZipBot. No API key copying and no payment card
+OpenRouter, and return directly to ZipBot. No API key copying and no payment card
 for the OpenRouter free plan. Separate Vercel/Neon/Redis sign-ins and quotas
 still apply for hosted setup; local mode is also available.
 

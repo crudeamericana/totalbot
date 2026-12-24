@@ -9,7 +9,7 @@ import {
 } from "vitest";
 import { createHash } from "node:crypto";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { generateText, stepCountIs, tool } from "ai";
+import { generateText, streamText, stepCountIs, tool } from "ai";
 import { z } from "zod";
 import { createTestDb } from "~/server/testing/test-db";
 import {
@@ -256,5 +256,72 @@ describe("card-free model access", () => {
       }),
     ).rejects.toThrow();
     expect(transport).toHaveBeenCalledTimes(2);
+  });
+  it("streams through the fixed free route and does not retry or leak provider failures", async () => {
+    await connect();
+    const fixture = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        expect(JSON.parse(init!.body as string)).toMatchObject({
+          model: FREE_MODEL,
+          stream: true,
+        });
+        const parts = [
+          {
+            id: "s",
+            object: "chat.completion.chunk",
+            created: 1,
+            model: "free-fixture",
+            choices: [
+              {
+                index: 0,
+                delta: { role: "assistant", content: "Hello" },
+                finish_reason: null,
+              },
+            ],
+          },
+          {
+            id: "s",
+            object: "chat.completion.chunk",
+            created: 1,
+            model: "free-fixture",
+            choices: [
+              { index: 0, delta: { content: " Zip" }, finish_reason: "stop" },
+            ],
+            usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 },
+          },
+        ];
+        return new Response(
+          parts.map((p) => "data: " + JSON.stringify(p) + "\n\n").join("") +
+            "data: [DONE]\n\n",
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      },
+    );
+    const make = (transport: typeof fetch) =>
+      createOpenAICompatible({
+        name: "free-test",
+        baseURL: "https://openrouter.ai/api/v1",
+        fetch: freeTransport(t.db, "owner", secret, transport),
+      }).chatModel(FREE_MODEL);
+    const stream = streamText({
+      model: make(fixture),
+      prompt: "synthetic",
+      maxRetries: 0,
+    });
+    let output = "";
+    for await (const chunk of stream.textStream) output += chunk;
+    expect(output).toBe("Hello Zip");
+    expect(fixture).toHaveBeenCalledTimes(1);
+    const failure = vi.fn(
+      async () => new Response("private provider response", { status: 429 }),
+    );
+    await expect(
+      generateText({
+        model: make(failure),
+        prompt: "synthetic",
+        maxRetries: 0,
+      }),
+    ).rejects.not.toThrow("private provider response");
+    expect(failure).toHaveBeenCalledTimes(1);
   });
 });

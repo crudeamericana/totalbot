@@ -5,6 +5,7 @@ import { Page, PageHeader } from "~/design-system/components/page";
 import { getSession } from "~/server/better-auth/server";
 import { findMainBot } from "~/server/bots/_utils/find-main-bot";
 import { db } from "~/server/db";
+import { env } from "~/env";
 import { status as modelStatus } from "~/server/model-access/service";
 
 export default async function Home() {
@@ -17,15 +18,20 @@ export default async function Home() {
     redirect(mainBot === null ? "/bots/new" : `/bots/${mainBot.id}`);
   }
 
+  const freeStarter = env.ZIPBOT_MODEL_MODE === "openrouter_free";
   return (
     <main className="flex min-h-dvh flex-col justify-center">
       <Page width="narrow">
         <PageHeader
           className="justify-center text-center"
           title="ZipBot"
-          description="Your AI assistant, ready to work. Sign in or create an account to get started."
+          description={
+            freeStarter
+              ? "Your free AI assistant. Create your private ZipBot account, then connect free AI with one sign-in."
+              : "Your AI assistant, ready to work. Sign in or create an account to get started."
+          }
         />
-        <SignInForm />
+        <SignInForm freeStarter={freeStarter} />
       </Page>
     </main>
   );
