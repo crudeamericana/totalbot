@@ -168,3 +168,46 @@ routine creation or mutation. No external action, provider signup, key or card
 was used; the private local processes were stopped. These are functional CPU
 smoke results, not a production speed guarantee, and the Docker/macOS paths,
 real free-provider consent and clean full regression remain separate gates.
+
+## Full regression and on-device storage boundary
+
+Source: `2dafcf07` (2026-12-24). Clean checkout, pinned Node 26.15.0 and
+pnpm 12.29.0, frozen lockfile install with lifecycle scripts disabled,
+avatar build and Prisma client generation. No inference process or source
+changes competed with the final regression run.
+
+```sh
+pnpm exec vitest run --maxWorkers=2 --testTimeout=30000 --reporter=verbose
+python -B -m unittest discover -s tools/instabox -p 'test_*.py'
+pnpm exec tsc --noEmit
+```
+
+- 257 passed test files, two skipped; **1,634 passed tests, four skipped,
+  zero failures**, elapsed 818.77 seconds on this cloud VM. The opt-in
+  live local model test and three real PostgreSQL migration integration
+  cases were skipped in this run; the preceding native installer smoke
+  exercised real PostgreSQL, Redis and Qwen3 separately.
+- 43 Python installer/worker tests passed; app typecheck passed. The
+  tests cover local selection, private registration, authorization,
+  approval binding, idempotency, budgets, and inherited fixture behavior.
+  This is not proof that live third-party integrations are enabled.
+- On-device mode now requires plain loopback-only store URLs with no
+  query or fragment options. Validation occurs before wizard migration,
+  in server environment validation, and at Prisma migration/model
+  boundaries. Synthetic regression tests reject driver-specific
+  transport overrides without accessing an external server.
+- Protected preview `b0d6142` reached READY; remote build completed in
+  23 seconds. No public production deployment or database migration was
+  added. Fresh browser readback was unavailable because the existing
+  browser connection timed out; prior protected UI evidence is separate.
+
+Official npm audit on the unchanged frozen lock reported 40 advisory
+records (26 high, 11 moderate, 3 low, no critical); all reported dependency
+paths were in the installer CLI, none in the app-root runtime dependency
+paths. Latest Vercel CLI 69.10.0 still uses transitive
+`@vercel/node@44.0.0` (undici 5), `@vercel/fun@1.3.6` and
+`@vercel/container@39.0.1` (tar 7). Existing compatible overrides are
+retained; no forced incompatible major versions or claim of zero
+vulnerabilities. Supplier remediation or tested CLI isolation remains
+an installer release gate. Real free-account provider consent/inference
+and signed/notarized Mac packaging remain unverified.
