@@ -8,9 +8,11 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import re
 import subprocess
 import sys
 from urllib.parse import urlparse
+from tools import local_stack
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "tools/instabox"))
@@ -84,7 +86,7 @@ def cloud(directory):
         raise ValueError("Cannot establish the deployed URL; inspect your Vercel project")
     return origin(matches[0]["url"])
 
-def local_env():
+def local_env(managed_urls=None):
     env = ROOT / ".env"
     if env.exists() or env.is_symlink():
         if env.is_symlink() or not env.is_file():
@@ -94,8 +96,8 @@ def local_env():
         print("Existing .env retained. Verify dedicated database and Redis before continuing.")
         return
     values = {
-        "DATABASE_URL": getpass.getpass("Dedicated Postgres URL: "),
-        "REDIS_URL": getpass.getpass("Redis TCP URL: "),
+        "DATABASE_URL": managed_urls[0] if managed_urls else getpass.getpass("Dedicated Postgres URL: "),
+        "REDIS_URL": managed_urls[1] if managed_urls else getpass.getpass("Redis TCP URL: "),
         "COMPOSIO_API_KEY": getpass.getpass("Composio key (optional; press Enter to skip apps): "),
         "AI_GATEWAY_API_KEY": getpass.getpass("Your Vercel AI Gateway API key: "),
         "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
@@ -115,17 +117,53 @@ def local_env():
         for k, v in values.items():
             file.write(f'{k}="{v}"\n')
 
-def local():
+def local_preflight():
     need("pnpm", "https://pnpm.io/installation")
     need("node", "Node 26.15 or later: https://nodejs.org")
-    if not confirm("Start a local development control plane using your dedicated Postgres and Redis? Migrations modify its schema"):
+    version=run(["node","--version"],capture=True)
+    matched=re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)",version)
+    if not matched or tuple(map(int,matched.groups())) < (26,15,0):
+        raise ValueError("Node 26.15 or later is required. Install it at https://nodejs.org and restart this terminal.")
+    pnpm_version=run(["pnpm","--version"],capture=True)
+    if pnpm_version!="12.29.0":
+        raise ValueError("Use the pinned pnpm 12.29.0 from https://pnpm.io/installation, then rerun setup.")
+
+def local():
+    local_preflight()
+    if not confirm("Start ZipBot on this computer? The wizard will install locked dependencies and migrate only its selected database"):
         return
-    local_env()
+    stack_exists=(ROOT/local_stack.FILE).exists() or (ROOT/local_stack.FILE).is_symlink()
+    existing_env=(ROOT/".env").exists() or (ROOT/".env").is_symlink()
+    mode="docker" if stack_exists else "existing" if existing_env else ask("Local storage: docker (set up for me) or existing (my database and Redis)", "docker" if shutil.which("docker") else "existing")
+    if mode=="docker":
+        need("docker","https://docs.docker.com/get-docker/ (install and start Docker with Compose)")
+        local_stack.check_docker(run,ROOT)
+        if not confirm("Start ZipBot's own local Postgres and Redis containers? Images will download once; data stays in dedicated volumes on this computer"):
+            return
+        values=local_stack.config(ROOT)
+        local_env(local_stack.urls(values))
+        local_stack.start(ROOT,values,run)
+    elif mode=="existing":
+        local_env()
+    else:
+        raise ValueError("Choose docker or existing")
     run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"])
+    run(["pnpm", "--filter", "open-bot-avatar", "build"])
     run(["pnpm", "exec", "prisma", "generate"])
     run(["pnpm", "exec", "prisma", "migrate", "deploy"])
-    print("Local control plane: http://localhost:3000. In another terminal, run python setup.py --worker-only, choose local.")
+    print("Local control plane: http://localhost:3000. Open it and create your account; click Start ZipBot. Optional worker: python setup.py --worker-only.")
     run(["pnpm", "dev", "--hostname", "127.0.0.1"], env={**os.environ, "ZIPBOT_LOCAL_WEB_ONLY": "1"})
+
+def stop_local():
+    path=ROOT/local_stack.FILE
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("No local ZipBot managed stores found here")
+    if not confirm("Stop this ZipBot's local containers? All stored data and credentials are retained"):
+        return
+    need("docker","https://docs.docker.com/get-docker/")
+    local_stack.check_docker(run,ROOT)
+    values=local_stack.config(ROOT)
+    run(local_stack.command(ROOT,values,"stop"),cwd=ROOT,env=local_stack.child_env())
 
 def pick_machine(default="NEW"):
     run(["instabox", "ls"])
@@ -188,13 +226,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--worker-only", action="store_true")
+    parser.add_argument("--stop-local", action="store_true", help="Stop only this installation's local stores, without deleting data")
     parser.add_argument("--dir", type=Path, default=ROOT.parent / "totalbot-install")
     args = parser.parse_args()
     if args.dry_run:
-        print("No calls or writes. Choose Vercel (GitHub + Vercel sign-in; installer creates project and stores) or local (existing Postgres/Redis, gateway API key). Choose InstaBox device-code login or your own Linux worker. Confirm charges before creation/wake.")
+        print("No calls or writes. Choose Vercel (GitHub + Vercel sign-in; installer creates project and stores) or local (automatic Docker Postgres/Redis or existing stores, gateway API key). Choose InstaBox device-code login or your own Linux worker. Confirm charges before creation/wake.")
         return
     if not sys.stdin.isatty():
         raise ValueError("Run setup in an interactive terminal; secret prompts must not be redirected")
+    if args.stop_local:
+        if args.worker_only: raise ValueError("Choose one action")
+        stop_local()
+        return
     if args.worker_only:
         host = ask("Control plane origin", "http://localhost:3000")
     else:

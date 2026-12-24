@@ -1,0 +1,34 @@
+# Local development only; the wizard writes random private credentials and loopback ports.
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17-trixie
+    environment:
+      POSTGRES_USER: zipbot
+      POSTGRES_DB: zipbot
+      POSTGRES_PASSWORD: "${ZIPBOT_DB_PASSWORD:?Use python setup.py}"
+    ports:
+      - "127.0.0.1:${ZIPBOT_DB_PORT:?Use python setup.py}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zipbot -d zipbot"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.4.12-alpine
+    environment:
+      REDISCLI_AUTH: "${ZIPBOT_REDIS_PASSWORD:?Use python setup.py}"
+    command: ["redis-server", "--requirepass", "${ZIPBOT_REDIS_PASSWORD:?Use python setup.py}", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${ZIPBOT_REDIS_PORT:?Use python setup.py}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  db_data:
+  redis_data:
