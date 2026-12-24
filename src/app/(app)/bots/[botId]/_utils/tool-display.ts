@@ -47,6 +47,13 @@ export const describeTool = (
   input: unknown,
   status: ToolStatus = "running",
 ): string | undefined => {
+  if (name === "local_toolbox")
+    return phrase(
+      status,
+      "Checking available tools",
+      "Checked available tools",
+      "Couldn’t check available tools",
+    );
   if (name.endsWith("SEARCH_TOOLS"))
     return phrase(
       status,
@@ -118,7 +125,8 @@ export const toolApps = (name: string, input: unknown): string[] => {
 /** Which mark a call gets when it reaches no app. */
 export const toolIconKind = (name: string, apps: string[]): ToolIconKind => {
   if (apps.length > 0) return "apps";
-  if (name.endsWith("SEARCH_TOOLS")) return "search";
+  if (name === "local_toolbox" || name.endsWith("SEARCH_TOOLS"))
+    return "search";
   if (name.endsWith("REMOTE_WORKBENCH") || name.endsWith("REMOTE_BASH_TOOL"))
     return "terminal";
   return "plain";

@@ -215,7 +215,7 @@ and independently configured apps retain their own privacy boundaries.
 
 The hosted website lists model choices but cannot reliably inspect your
 actual hardware or download to your machine; run the provided installer on
-the intended computer. Model protocol, tool-loop, streaming and download orchestration have fixture tests. On a real disposable CPU-only Linux machine, Qwen3 4B was downloaded, verified and exercised through ZipBot's actual streaming model adapter, including a synthetic tool call and final answer. The lightest Qwen3 starter intentionally uses no-thinking mode for responsiveness on CPU. The other three models, complete local app/container installation, and macOS/Windows installation remain release gates.
+the intended computer. Model protocol, tool-loop, streaming and download orchestration have fixture tests. On a real disposable CPU-only Linux machine, Qwen3 4B was downloaded, verified and exercised through ZipBot's actual streaming model adapter, including a synthetic tool call and final answer. The lightest Qwen3 starter intentionally uses no-thinking mode for responsiveness on CPU. The same model subsequently passed actual local HTTP onboarding, streamed chat/reload and a real read-only routine tool using native PostgreSQL and Redis. For the lightest starter, ZipBot initially loads only relevant tool schemas, with on-demand capability discovery; unavailable apps do not inflate the prompt. CPU-only use is still slower than GPU inference. The other three models, Docker setup, and macOS/Windows installation remain release gates.
 
 ### Writing quality
 

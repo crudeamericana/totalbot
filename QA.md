@@ -114,7 +114,7 @@ CPU prefill at 14.82–18.82 tokens/s; the retry was stopped once 3,072/4,738 to
 The lightest CPU starter now conditionally omits unavailable app/mail/specialist
 schemas and shortens its instructions without relaxing owner approval or
 untrusted-content boundaries. Connected optional capabilities remain available.
-41 focused tests passed on the compact/local-font/dependency candidate, including both absent and configured optional tools, owner/auth and chat-body boundaries; app and CLI typechecks passed. Actual compact-prompt full chat and persisted reply must still be verified.
+41 focused tests passed on the compact/local-font/dependency candidate, including both absent and configured optional tools, owner/auth and chat-body boundaries; app and CLI typechecks passed. The actual compact full-app retry confirmed 3,773 input tokens (20.4% fewer than 4,738), but CPU prefill still required 225.71 s for 3,072 tokens (13.61 tokens/s); Ollama returned HTTP 500 at its five-minute limit and no successful reply/reload was verified. Do not silently extend the limit or route to cloud. The following on-demand schema increment addresses this measured bottleneck.
 
 Local setup now refuses alternate .env override files and an occupied fixed
 port 3000 before migrations; Next receives explicit port and loopback flags.
@@ -135,6 +135,36 @@ CLI findings remain a public-release gate. The original local setup uses the
 CLI only for hosted account/project API operations, not local build extraction.
 
 The real local first page emitted Google Fonts download warnings and fell back
-(16.09 s cold under concurrent work). The official OFL-1.1 Geist 1.10.0 package
+(16.09 s cold under concurrent work). The compact candidate cold root was 15.91 s with no Google Fonts warning; this establishes offline font availability, not a substantial measured cold-nav speed gain. The official OFL-1.1 Geist 1.10.0 package
 provides the same variable fonts via local Next font assets; no Google Fonts
-fetch is required. No paid upgrade or provider signup was made.
+fetch is required. No paid upgrade or provider signup was made. QA deployment a0bdf0b completed (Next compiled in 6.8s) and the existing protected synthetic assistant and Connections pages loaded.
+
+### P18 follow-through — verified full local web chat and tool execution
+
+For the lightweight Qwen3 4B starter only, a per-turn local toolbox now
+exposes a compact discovery schema and the explicitly relevant groups of
+already permitted tools. A direct routine-list request gets just the read
+schema; a direct no-tools instruction disables tool calls. Discovery opens an
+available group on the next step, never changes an approval or owner boundary,
+and unavailable optional integrations remain unavailable. The existing full
+capabilities can still be requested; this is schema selection, not permission.
+The UI labels discovery as checking available tools rather than claiming
+execution. 28 focused agent tests and eight display tests passed; typecheck
+passed. The discovery fixture exercises a real list tool after group selection,
+and explicit configured mail/app/specialist schemas remain available.
+
+The final real native Python installer/Next HTTP smoke reused private
+fixture stores and the verified Qwen3 model. Fresh distinct synthetic owners
+passed private-code registration, main assistant creation, cross-owner denial,
+and owner-only usage/approval checks again. A normal first conversational turn
+(only the small discovery tool) had **1,050 prompt tokens**, down from 4,738
+(77.8% fewer) and 3,773 on the previous candidate. It streamed the correct
+`ZIPBOT-FRESH-OK` in 89.37 seconds cold, persisted the assistant reply, reloaded
+the conversation with no lingering stream, and counted exactly one local work
+step. The next requested `list_routines` task called the real local tool and
+received `ok=true,routines=[]`; the second model reply finished in 78.73 seconds
+across two requests with 1,116 and 1,155 prompt tokens. PostgreSQL confirmed no
+routine creation or mutation. No external action, provider signup, key or card
+was used; the private local processes were stopped. These are functional CPU
+smoke results, not a production speed guarantee, and the Docker/macOS paths,
+real free-provider consent and clean full regression remain separate gates.
