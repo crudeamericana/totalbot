@@ -56,6 +56,14 @@ export default async function SetupPage() {
           </Button>
           <Button render={<Link href="/app-actions" />}>App approvals</Button>
         </section>
+        <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+          <h2 className="text-heading text-ink">4. Keep track of work</h2>
+          <p className="text-body text-ink-secondary">
+            Ask ZipBot for a reminder or routine in chat. Activity shows
+            schedules, approvals, and completed work in one place.
+          </p>
+          <Button render={<Link href="/activity" />}>View activity</Button>
+        </section>
         <section className="space-y-2 rounded-xl border border-line bg-surface p-4">
           <h2 className="text-heading text-ink">Dedicated agent email</h2>
           <p className="text-body text-ink-secondary">
