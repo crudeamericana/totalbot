@@ -24,6 +24,8 @@ import { createMemory } from "~/server/memory/memory";
 export type AgentDeps = {
   db: PrismaClient;
   model: LanguageModel;
+  /** Only the lightweight Qwen3 starter elides unavailable tool schemas. */
+  compactLocal?: { appsConfigured: boolean };
   composioTools: (ownerId: string) => Promise<ToolSet>;
   memory: BetterMemory;
   enforceRateLimit: (policy: RateLimitPolicy, ownerId: string) => Promise<void>;
@@ -58,7 +60,14 @@ export const defaultAgentDeps = async (
   const base = await cache.deps;
   // A local-model installation never hands a turn to another provider, even
   // if the account still has encrypted cloud credentials from an earlier run.
-  if (localConfigured()) return { ...base, model: localLanguageModel() };
+  if (localConfigured())
+    return {
+      ...base,
+      model: localLanguageModel(),
+      ...(env.ZIPBOT_LOCAL_MODEL === "qwen3:4b-q4_K_M"
+        ? { compactLocal: { appsConfigured: Boolean(env.COMPOSIO_API_KEY) } }
+        : {}),
+    };
   const mode = ownerId
     ? (await status(db, ownerId)).mode
     : env.ZIPBOT_MODEL_MODE === "openrouter_free"

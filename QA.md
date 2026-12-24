@@ -90,3 +90,51 @@ remains visible but unsupported app connect controls are not promoted.
 No real Composio Calendar authorization or live data read, actual OpenRouter or
 eligible Groq consent and inference, fresh Docker installation (no Docker runtime
 available), Mac signing, or public production rollout occurred.
+
+## P18 — fresh native local setup, app boundaries, dependency review
+
+On a clean disposable Linux checkout, signed Debian packages supplied PostgreSQL
+17.12, pgvector 0.8.0 and Redis 8.0.2 without Docker or system installation.
+PostgreSQL listened on private TCP loopback with password authentication and
+Unix sockets disabled because this test filesystem does not support sockets.
+The actual installer existing-stores path created a private .env, verified the
+cached/reviewed Qwen3 4B model, installed the lockfile, built the avatar package,
+generated Prisma and applied all 12 migrations. The next run applied none.
+Next listened on loopback in 1.96 s. Actual HTTP synthetic signups denied a
+missing setup code (403), accepted the correct code (200), created two separate
+owners, redirected a new owner to assistant setup, created and opened the
+assistant, returned usage 401/403/200 for anonymous/foreign-origin/owner calls,
+loaded app approvals and denied cross-owner chat/read access. No production
+resources or external accounts were used. Docker and Mac still unverified.
+
+The first complete app chat attempted real local inference and returned no
+successful text after 256 s, with a local model failure and no cloud fallback.
+The baseline isolated retry observed the large first prompt (4,738 tokens) and
+CPU prefill at 14.82–18.82 tokens/s; the retry was stopped once 3,072/4,738 tokens required 207.36 seconds, establishing the bottleneck. It is not a GPU or production benchmark.
+The lightest CPU starter now conditionally omits unavailable app/mail/specialist
+schemas and shortens its instructions without relaxing owner approval or
+untrusted-content boundaries. Connected optional capabilities remain available.
+41 focused tests passed on the compact/local-font/dependency candidate, including both absent and configured optional tools, owner/auth and chat-body boundaries; app and CLI typechecks passed. Actual compact-prompt full chat and persisted reply must still be verified.
+
+Local setup now refuses alternate .env override files and an occupied fixed
+port 3000 before migrations; Next receives explicit port and loopback flags.
+Web chat checks exact origin and bounds stream allocation to 64 KiB with 20k
+cumulative text and 16 parts before dispatch. 42 installer tests and 29 focused
+chat tests passed on the hardening commit, app typecheck passed. A concurrent
+full regression launch was stopped after mixed-source and lint-timeout failures;
+no full-suite green claim. Clean sequential final regression remains required.
+
+The baseline production npm advisory audit reported 41 advisories. The patch
+set upgrades the unused MySQL adapter dependency to patched 3.27.0 and the
+queue's named `minimatch` dependency to its reviewed 11.0.13 export. A second
+audit reported 40 CLI-only advisory paths (Vercel CLI local-build dependencies:
+undici 5, tar 7, minimatch 10), zero app-root paths. This is not a claim of zero
+vulnerabilities or exploitability. Vercel CLI 69.8.0 did not reduce these, so the
+candidate was reverted rather than forcing unverified major overrides. These
+CLI findings remain a public-release gate. The original local setup uses the
+CLI only for hosted account/project API operations, not local build extraction.
+
+The real local first page emitted Google Fonts download warnings and fell back
+(16.09 s cold under concurrent work). The official OFL-1.1 Geist 1.10.0 package
+provides the same variable fonts via local Next font assets; no Google Fonts
+fetch is required. No paid upgrade or provider signup was made.
