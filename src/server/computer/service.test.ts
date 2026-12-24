@@ -81,6 +81,15 @@ describe("durable computer integration", () => {
     expect(await workerAction(t.db, deviceB, { action: "lease" })).toEqual({
       job: null,
     });
+    await expect(ownerAction(t.db, "beta", { action: "wake" })).rejects.toThrow(
+      ComputerDenied,
+    );
+    await expect(
+      ownerAction(t.db, "alpha", { action: "wake" }),
+    ).resolves.toEqual({ wakeClaimed: true });
+    await expect(
+      ownerAction(t.db, "alpha", { action: "wake" }),
+    ).rejects.toThrow(ComputerDenied);
     const offer = await workerAction(t.db, deviceA, { action: "lease" });
     if (!("job" in offer) || !offer.job) throw Error("missing lease");
     const lease = offer.job.lease;

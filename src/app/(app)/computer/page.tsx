@@ -15,6 +15,7 @@ type Snapshot = {
     deviceExpires: string | null;
   };
   jobs: Job[];
+  wakeAvailable?: boolean;
 };
 async function invoke(action: Record<string, unknown>) {
   const r = await fetch("/api/computer/owner", {
@@ -143,6 +144,22 @@ export default function ComputerPage() {
             <button onClick={() => setEnrollment(null)}>Hide code</button>
           </div>
         )}
+        {snapshot?.wakeAvailable &&
+          snapshot.jobs.some((j) => j.state === "queued") && (
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Wake the configured machine for a bounded work window? This may consume your provider compute allowance.",
+                  )
+                )
+                  void act({ action: "wake" });
+              }}
+            >
+              Wake & process approved work
+            </button>
+          )}
         <button onClick={() => void refresh()}>Refresh status</button>
       </div>
       <h2 className="text-lg font-semibold">Jobs and approvals</h2>

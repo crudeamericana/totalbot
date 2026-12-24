@@ -22,8 +22,21 @@ For a subsequent bounded poll window (up to 1800 seconds, not an always-on paid 
 python tools/instabox/setup.py --machine office-a --origin https://YOUR-TOTALBOT-HOST --apply --seconds 600
 ```
 
-The documented InstaBox exec call wakes a paused machine. The worker will not run outside those explicitly requested windows; no automatic provider wake or unbounded loop is implemented. The fresh registration remains in the VM's private directory outside the allowed workspace. Verify Machine status/heartbeat in the control-plane Computer inbox. Prompt the bot for a file operation, approve exact input, and rerun a worker window to process it.
+The documented InstaBox exec call wakes a paused machine. The worker runs only in explicitly requested windows. There is no unattended paid wake or unbounded loop. Optional owner-click wake is available after setup; see below. The fresh registration remains in the VM's private directory outside the allowed workspace. Verify Machine status/heartbeat in the control-plane Computer inbox. Prompt the bot for a file operation, approve exact input, and rerun a worker window to process it.
 
 Device credentials expire after 24 hours. The owner can use Computer > Re-enroll / replace device after finishing/cancelling outstanding jobs. It revokes the old device. Repeat the existing-machine setup with --enroll --replace-device --apply to install the new credential atomically. Automated renewal, app execution approvals, cloud deployment and production browser isolation are not complete. Stop on ambiguous enrollment, not a blind retry. No InstaBox VM or Vercel project has been created or authenticated in our local tests.
 
 Tests: `python -B -m unittest discover -s tools/instabox -v` (no network or provider calls), and `cd tools/totalbot-spike && python -B -m unittest -v` (synthetic loopback only).
+
+## Optional one-click wake from the app
+
+For a one-company deployment, set these **server-only** deployment environment variables:
+
+- `TOTALBOT_INSTABOX_OWNER_ID`: the enrolled owner's exact Better Auth User.id (not email).
+- `TOTALBOT_INSTABOX_MACHINE_ID`: existing enrolled Linux machine ID (m_…), not display name.
+- `INSTABOX_API_KEY`: private server-side key with the necessary machine execution/lifecycle scope. Keep it out of chat, Git and client env.
+- `BETTER_AUTH_URL`: deployed HTTPS origin.
+
+Configure these only for the approved workspace/machine. With approved queued work, the owner can click **Wake & process approved work**, confirm potential compute usage, and trigger one bounded 30-second worker window. The server fixes the exact provider URL and command argv; no model or browser can choose a machine or command. It attempts start only after the provider explicitly says the first exec could not run because the machine was not running; start has an idempotency key and operation status is checked before dispatch. It never retries ambiguous exec failures. The database reserves a two-minute cooldown and rejects absent/expired machines, no queued work or already active jobs. An uncertain response is not proof of success; inspect the Computer inbox before retrying.
+
+API shapes were verified against the [official exec contract](https://instabox.sh/docs/api/commands) and [lifecycle contract](https://instabox.sh/docs/api/lifecycle). Provider calls were mocked locally; no real VM was woken or provisioned. The operator CLI remains the no-key-in-control-plane option.

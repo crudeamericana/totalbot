@@ -42,6 +42,7 @@ export const ownerInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("provision") }).strict(),
   z.object({ action: z.literal("disable") }).strict(),
   z.object({ action: z.literal("reenroll") }).strict(),
+  z.object({ action: z.literal("wake") }).strict(),
   z.object({ action: z.literal("list") }).strict(),
   z
     .object({

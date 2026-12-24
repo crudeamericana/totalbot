@@ -335,6 +335,7 @@ model TotalbotComputer {
   deviceHash String? @unique
   deviceExpires DateTime?
   heartbeat DateTime?
+  lastWakeAt DateTime?
   disabled Boolean @default(false)
   jobs TotalbotJob[]
 }

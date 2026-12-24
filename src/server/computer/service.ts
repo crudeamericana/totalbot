@@ -81,6 +81,29 @@ export async function ownerAction(
       };
     }
     if (!computer) return reject();
+    if (input.action === "wake") {
+      // Reserve a single bounded external wake before calling the provider.
+      // A lost response stays reserved, and is never automatically retried.
+      if (
+        computer.disabled ||
+        !computer.deviceExpires ||
+        computer.deviceExpires <= new Date() ||
+        (computer.lastWakeAt &&
+          Date.now() - computer.lastWakeAt.getTime() < 120000) ||
+        !(await tx.totalbotJob.count({
+          where: { ownerId, state: "queued" },
+        })) ||
+        (await tx.totalbotJob.count({
+          where: { ownerId, state: { in: ["leased", "running"] } },
+        }))
+      )
+        return reject();
+      await tx.totalbotComputer.update({
+        where: { ownerId },
+        data: { lastWakeAt: new Date() },
+      });
+      return { wakeClaimed: true };
+    }
     if (input.action === "reenroll") {
       // Never move queued work to a different machine silently. Refuse while
       // any job is nonterminal; the owner must finish/cancel and reconcile first.
