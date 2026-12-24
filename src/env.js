@@ -1,5 +1,6 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
+import { isLocalStoreUrl } from "./shared/local-store-url.js";
 import localModels from "./shared/local-models.json" with { type: "json" };
 
 const defaultModel = "openai/gpt-5-mini";
@@ -155,15 +156,7 @@ export function createBotstackEnv(runtimeEnv, options = {}) {
               !values.VERCEL_OIDC_TOKEN &&
               values.BETTER_AUTH_URL === "http://localhost:3000" &&
               !!values.ZIPBOT_LOCAL_MODEL &&
-              [values.DATABASE_URL, values.REDIS_URL].every((u) => {
-                try {
-                  return ["localhost", "127.0.0.1", "[::1]"].includes(
-                    new URL(String(u)).hostname,
-                  );
-                } catch {
-                  return false;
-                }
-              })),
+              [values.DATABASE_URL, values.REDIS_URL].every(isLocalStoreUrl)),
           {
             error:
               "On-device AI requires a loopback-only local ZipBot installation and reviewed model",

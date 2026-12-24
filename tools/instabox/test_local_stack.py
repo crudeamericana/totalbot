@@ -116,3 +116,16 @@ class LocalStack(unittest.TestCase):
             (root/".env.local").write_text("DATABASE_URL=postgresql://wrong/production")
             with patch.object(wizard,"ROOT",root),self.assertRaisesRegex(ValueError,"may override"):
                 wizard.local_runtime_env((db,redis))
+
+    def test_local_ai_rejects_transport_overrides_before_migration(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)):
+            path=Path(tmp)/".env"
+            db="postgresql://u:p@localhost:5432/db"
+            redis="redis://localhost:6379"
+            for name, value in (("DATABASE_URL",db+"?host=remote.example"),("DATABASE_URL",db+"?%68ost=remote.example"),("DATABASE_URL_UNPOOLED",db+"?host=remote.example"),("REDIS_URL",redis+"#fragment")):
+                config={"DATABASE_URL":db,"REDIS_URL":redis,"BETTER_AUTH_URL":"http://localhost:3000","BETTER_AUTH_SECRET":"fixture-only-secret-123456789012345"}
+                config[name]=value
+                path.write_text("".join(f'{key}="{val}"\n' for key,val in config.items()))
+                path.chmod(0o600)
+                with patch.object(wizard,"confirm",return_value=True),self.assertRaisesRegex(ValueError,"no migration attempted"):
+                    wizard.local_runtime_env(model_override="ollama_local")
