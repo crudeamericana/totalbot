@@ -63,7 +63,7 @@ export async function runSetup(input: {
     throw new SetupError({
       step: "download",
       userMessage: "The --template value is not allowed",
-      why: `"${template}" contains "..", which could point outside the Botstack repository.`,
+      why: `"${template}" contains "..", which could point outside the Totalbot repository.`,
       fix: "Pass a branch, tag or commit of crudeamericana/totalbot, or a path to a local template folder without ..",
     });
 

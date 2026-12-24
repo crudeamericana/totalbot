@@ -20,7 +20,7 @@ function usageError(userMessage: string): SetupError {
     step: "answers",
     userMessage,
     why: "The command line has something create-botstack doesn't understand.",
-    fix: "Use: npx create-botstack [--answers <file>] [--yes] [--verbose] [--template <ref>] [--dir <path>]",
+    fix: "Use python setup.py for the guided installer, or pnpm --filter create-botstack exec node bin/create-botstack.ts --help for advanced installer options.",
   });
 }
 

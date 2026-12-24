@@ -19,8 +19,8 @@ export default async function Home() {
       <Page width="narrow">
         <PageHeader
           className="justify-center text-center"
-          title="Botstack"
-          description="Your personal AI bots. Sign in or create an account to start."
+          title="Totalbot"
+          description="Your AI agents, connected to your computer. Sign in or create an account to start."
         />
         <SignInForm />
       </Page>

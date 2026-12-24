@@ -17,7 +17,7 @@ export const setupSteps = [
 
 /** Where SetupError fixes send template and CLI bugs. */
 export const botstackIssuesUrl =
-  "https://github.com/ComposioHQ/botstack/issues";
+  "https://github.com/crudeamericana/totalbot/issues";
 
 export type SetupStep = (typeof setupSteps)[number];
 

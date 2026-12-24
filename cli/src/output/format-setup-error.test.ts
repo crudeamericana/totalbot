@@ -28,7 +28,7 @@ describe("formatSetupError", () => {
         "✖ Couldn't create your GitHub repo.",
         "  Why: GitHub said the name is taken.",
         "  Fix: Pick another project name.",
-        "  Then run: npx create-botstack resume",
+        "  Then run: python setup.py",
         `  Log: ${logPath}`,
       ].join("\n"),
     );
@@ -43,7 +43,7 @@ describe("formatSetupError", () => {
         dir: "/tmp/my bots/it's",
       }),
     ).toContain(
-      "  Then run: npx create-botstack resume --dir '/tmp/my bots/it'\\''s'\n",
+      "  Then run: python setup.py --dir '/tmp/my bots/it'\\''s'\n",
     );
   });
 
@@ -53,7 +53,7 @@ describe("formatSetupError", () => {
       logPath,
       resumable: false,
     });
-    expect(output).toContain("  Then run: npx create-botstack\n");
+    expect(output).toContain("  Then run: python setup.py\n");
     expect(output).not.toContain("resume");
   });
 
@@ -67,7 +67,7 @@ describe("formatSetupError", () => {
     });
     expect(
       formatSetupError(fresh, { verbose: false, logPath, resumable: true }),
-    ).toContain("  Then run: npx create-botstack\n");
+    ).toContain("  Then run: python setup.py\n");
   });
 
   it("hides the cause without --verbose", () => {
@@ -98,10 +98,10 @@ describe("formatUnexpectedError", () => {
       logPath,
       resumable: true,
     });
-    expect(output).toContain("✖ create-botstack hit a bug");
+    expect(output).toContain("✖ Totalbot installer hit a bug");
     expect(output).toContain(botstackIssuesUrl);
     expect(output).toContain(logPath);
-    expect(output).toContain("  Then run: npx create-botstack resume");
+    expect(output).toContain("  Then run: python setup.py");
     expect(output).not.toContain("Something went wrong");
     expect(output).not.toContain("TypeError: x");
   });

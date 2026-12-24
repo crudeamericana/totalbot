@@ -16,7 +16,7 @@ export async function movePhotonWebhook(ctx: ChannelContext): Promise<void> {
       step: "webhooks",
       userMessage: "Setup lost track of your Photon project",
       why: "The Photon step ran without leaving the project id the webhook check needs, which is a bug in create-botstack.",
-      fix: "Report it at https://github.com/ComposioHQ/botstack/issues.",
+      fix: "Report it at https://github.com/crudeamericana/totalbot/issues.",
     });
   const url = photonWebhookUrl(ctx);
   const token = photonToken(ctx);

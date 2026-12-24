@@ -34,7 +34,7 @@ export async function ensureTelegramBot(
         step: "channels",
         userMessage: "Photon didn't say the Telegram bot's username",
         why: "Setup needs the username for the link in Settings.",
-        fix: "Report it at https://github.com/ComposioHQ/botstack/issues.",
+        fix: "Report it at https://github.com/crudeamericana/totalbot/issues.",
       });
     await recordCreated(dir, "channels", "telegramBot", name, bot.id);
     return { username, created };
