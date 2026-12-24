@@ -123,6 +123,21 @@ export const runBotTurn = async (
           })
         : null;
     const outputSource = routine ?? trigger;
+    const directWeb =
+      input.source.kind === "chat" && input.source.channel === "web";
+    const compact = agentDeps.compactLocal;
+    // An unconfigured integration cannot execute anyway; avoid paying its
+    // schema-token cost on the CPU starter. Keep all connected capabilities.
+    const optional =
+      compact && directWeb && bot.isMain
+        ? await Promise.all([
+            db.zipbotAgentMail.findUnique({
+              where: { ownerId: bot.ownerId },
+              select: { ownerId: true },
+            }),
+            db.bot.count({ where: { ownerId: bot.ownerId, isMain: false } }),
+          ])
+        : null;
     const memory = await withMemory(agentDeps.memory, {
       ...memoryIds(bot, threadId),
       instructions: systemPrompt({
@@ -132,6 +147,7 @@ export const runBotTurn = async (
         routine: routine ?? undefined,
         trigger: trigger ?? undefined,
         memoryPrompt: memoryPreset.prompt,
+        compactLocal: Boolean(compact),
       }),
     });
     const deliveryFailures: string[] = [];
@@ -158,15 +174,17 @@ export const runBotTurn = async (
         ...(directChat ? { review_draft: reviewDraftTool() } : {}),
         ...(bot.isMain &&
         input.source.kind === "chat" &&
-        input.source.channel === "web"
+        input.source.channel === "web" &&
+        (!compact || optional?.[0])
           ? mailTools(db, bot, run.id)
           : {}),
         ...(bot.isMain &&
         input.source.kind === "chat" &&
-        input.source.channel === "web"
+        input.source.channel === "web" &&
+        (!compact || (optional?.[1] ?? 0) > 0)
           ? delegationTools(agentDeps, bot, run.id, input.abortSignal)
           : {}),
-        ...(input.source.kind === "chat" && input.source.channel === "web"
+        ...(directWeb && (!compact || compact.appsConfigured)
           ? appTools(db, bot, run.id)
           : {}),
         ...(computer &&

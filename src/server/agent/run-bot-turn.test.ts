@@ -185,6 +185,64 @@ describe("runBotTurn", () => {
     }
   });
 
+  it("omits unconfigured optional integrations for the lightweight local starter, but retains approved capabilities when configured", async () => {
+    await db.bot.update({ where: { id: botId }, data: { isMain: true } });
+    const a = setup([{ text: "Local" }]);
+    a.deps.compactLocal = { appsConfigured: false };
+    const first = await runBotTurn(
+      { botId, messages: [userMessage("local1", "Hi")], source: chat },
+      a.deps,
+    );
+    await first.finished;
+    const names = (a.model.doStreamCalls[0]?.tools ?? []).map((t) => t.name);
+    expect(names).toContain("create_routine");
+    expect(names).toContain("review_draft");
+    expect(
+      names.some(
+        (n) =>
+          n.startsWith("app_") ||
+          n.startsWith("mail_") ||
+          n === "ask_specialist" ||
+          n === "list_specialists",
+      ),
+    ).toBe(false);
+    await db.bot.create({
+      data: {
+        ownerId,
+        name: "Extra",
+        nameKey: "extra",
+        palette: "blue",
+        shape: "star",
+        isMain: false,
+      },
+    });
+    await db.zipbotAgentMail.create({
+      data: {
+        ownerId,
+        version: "fixture-version",
+        inboxId: "fixture-inbox",
+        email: "fixture@example.invalid",
+        sealedKey: "fixture-only",
+      },
+    });
+    const b = setup([{ text: "Local" }]);
+    b.deps.compactLocal = { appsConfigured: true };
+    const second = await runBotTurn(
+      { botId, messages: [userMessage("local2", "Hi")], source: chat },
+      b.deps,
+    );
+    await second.finished;
+    const enabled = (b.model.doStreamCalls[0]?.tools ?? []).map((t) => t.name);
+    expect(enabled).toEqual(
+      expect.arrayContaining([
+        "app_request_gmail_labels",
+        "app_request_calendar_events",
+        "mail_request",
+        "ask_specialist",
+      ]),
+    );
+  });
+
   it("offers optional specialist tools only for the main assistant in web chat", async () => {
     for (const [isMain, channel] of [
       [true, "web"],

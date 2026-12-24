@@ -12,9 +12,11 @@ allowBuilds:
 # prisma 7.10.1 pins effect 3.20.0 (GHSA-7589-6fvf-x4pw, ReDoS); 3.22.1+ is patched
 overrides:
   "@prisma/config>effect": 3.22.6
+  "mysql2@>=3 <3.25.0": 3.27.0
+  "@vercel/queue>minimatch": 11.0.13
   # vercel 69.2.0 pulls zod 4.1.11 through @vercel/cli-config 0.3.1 (GHSA-mrhx-c7xc-m3w5, memory exhaustion); 4.6.6+ is patched
   "zod@<4.6.6": 4.6.7
-  # vercel 69.2.0 (the newest release) brings advisories through its local-build tooling; each is lifted to its newest same-major release.
+  # CLI dependencies are kept on reviewed compatible releases; re-audit after supplier updates.
   # What still needs a major bump (tar 8, undici 6, minimatch 11) is left: setup only runs vercel api, whoami, login and signup.
   "@fastify/busboy@<3.2.7": 3.2.7
   "ajv@>=8 <8.20.0": 8.20.0

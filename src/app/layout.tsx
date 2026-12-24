@@ -2,7 +2,8 @@ import "~/styles/globals.css";
 
 import type { Metadata } from "next";
 import { MotionConfig } from "motion/react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 
 import { Toaster } from "~/design-system/components/toast";
 import { TooltipProvider } from "~/design-system/components/tooltip";
@@ -14,16 +15,6 @@ export const metadata: Metadata = {
   description: "Your AI assistant, ready to work.",
 };
 
-const geist = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist-sans",
-});
-
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-geist-mono",
-});
-
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -32,7 +23,7 @@ export default function RootLayout({
     // the DOM differ on that one attribute.
     <html
       lang="en"
-      className={`${geist.variable} ${geistMono.variable}`}
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
       <head>
