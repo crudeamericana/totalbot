@@ -48,12 +48,13 @@ export default async function SetupPage() {
             3. Connect your apps (optional)
           </h2>
           <p className="text-body text-ink-secondary">
-            Manage connected accounts. ZipBot is not yet able to send or change
-            things in these apps.
+            Connect Gmail to try viewing label names with your approval. ZipBot
+            cannot send or change anything in these apps yet.
           </p>
           <Button render={<Link href="/connections" />}>
             View connections
           </Button>
+          <Button render={<Link href="/app-actions" />}>App approvals</Button>
         </section>
         <section className="space-y-2 rounded-xl border border-line bg-surface p-4">
           <h2 className="text-heading text-ink">Dedicated agent email</h2>

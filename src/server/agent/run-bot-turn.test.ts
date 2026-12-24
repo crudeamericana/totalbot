@@ -153,6 +153,27 @@ describe("runBotTurn", () => {
     );
   });
 
+  it("offers only the fixed app approval tools on web chat, not linked chat", async () => {
+    for (const channel of ["web", "telegram"] as const) {
+      const { model, deps } = setup([{ text: "Hi" }]);
+      const result = await runBotTurn(
+        {
+          botId,
+          messages: [userMessage("u-" + channel, "Hi")],
+          source: { kind: "chat", threadId, channel },
+        },
+        deps,
+      );
+      await result.finished;
+      const names = (model.doStreamCalls[0]?.tools ?? [])
+        .map((x) => x.name)
+        .filter((n) => n.startsWith("app_"));
+      expect(names.sort()).toEqual(
+        channel === "web" ? ["app_get_action", "app_request_gmail_labels"] : [],
+      );
+    }
+  });
+
   it("does not expose generic provider, memory mutation or management tools on automation turns", async () => {
     const composioTools = vi.fn(async () => ({
       gmail_send: tool({

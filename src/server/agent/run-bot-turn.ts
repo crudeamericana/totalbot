@@ -1,3 +1,4 @@
+import { appTools } from "~/server/app-actions/agent-tools";
 import { computerTools } from "~/server/computer/agent-tools";
 import "server-only";
 import { withMemory } from "@bettermemory/core/ai-sdk";
@@ -148,6 +149,9 @@ export const runBotTurn = async (
           )
         : {},
       bot: {
+        ...(input.source.kind === "chat" && input.source.channel === "web"
+          ? appTools(db, bot, run.id)
+          : {}),
         ...(computer &&
         !computer.disabled &&
         computer.deviceExpires &&

@@ -16,7 +16,9 @@ export type BotTools = Partial<
     | "delete_trigger"
     | "update_soul"
     | "computer_create_job"
-    | "computer_get_job",
+    | "computer_get_job"
+    | "app_request_gmail_labels"
+    | "app_get_action",
     Tool
   >
 >;
