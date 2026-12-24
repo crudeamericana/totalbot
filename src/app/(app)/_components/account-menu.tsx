@@ -90,6 +90,9 @@ export function AccountMenu({
         <DropdownMenuItem render={<Link href="/app-actions" />}>
           App approvals
         </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/agent-mail" />}>
+          Agent email
+        </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/delegations" />}>
           Delegated work
         </DropdownMenuItem>

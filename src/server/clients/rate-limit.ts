@@ -15,6 +15,7 @@ export const rateLimitPolicies = {
   "model-step": { limit: 200, windowMilliseconds: hourMilliseconds },
   "routine-create": { limit: 20, windowMilliseconds: 24 * hourMilliseconds },
   "trigger-create": { limit: 20, windowMilliseconds: 24 * hourMilliseconds },
+  "agent-mail-connect": { limit: 10, windowMilliseconds: hourMilliseconds },
 } as const;
 
 export type RateLimitPolicy = keyof typeof rateLimitPolicies;

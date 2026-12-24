@@ -67,8 +67,12 @@ export default async function SetupPage() {
         <section className="space-y-2 rounded-xl border border-line bg-surface p-4">
           <h2 className="text-heading text-ink">Dedicated agent email</h2>
           <p className="text-body text-ink-secondary">
-            Coming later. No separate email account is needed to use ZipBot now.
+            Optional. Get your own inbox through AgentMail, connect it, and view
+            recent incoming-mail details. Sending is not available yet.
           </p>
+          <Button render={<Link href="/agent-mail" />}>
+            Set up agent email
+          </Button>
         </section>
       </Page>
     </main>
