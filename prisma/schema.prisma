@@ -233,6 +233,7 @@ model User {
   computer TotalbotComputer?
   appActions ZipbotAppAction[]
   delegations ZipbotDelegation[]
+  agentMail ZipbotAgentMail?
 
   @@unique([email])
   @@map("user")
@@ -414,4 +415,15 @@ model ZipbotDelegation {
   finishedAt DateTime?
   @@unique([ownerId, runId])
   @@index([ownerId, startedAt])
+}
+
+model ZipbotAgentMail {
+  ownerId String @id
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  version String @unique
+  inboxId String
+  email String
+  sealedKey String
+  connectedAt DateTime @default(now())
+  lastReadAt DateTime?
 }
