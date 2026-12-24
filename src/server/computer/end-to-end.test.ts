@@ -48,7 +48,7 @@ it("clean enrollment -> approved chat-compatible job -> real outbound Python wor
       for (const [k, v] of Object.entries(req.headers)) {
         if (typeof v === "string") headers.set(k, v);
       }
-      const request = new Request("http://127.0.0.1" + req.url, {
+      const request = new Request("http://" + req.headers.host + req.url, {
         method: "POST",
         headers,
         body: Buffer.concat(chunks).toString("utf8"),
@@ -62,7 +62,7 @@ it("clean enrollment -> approved chat-compatible job -> real outbound Python wor
       const response = handler
         ? await handler(request)
         : new Response("", { status: 404 });
-      res.writeHead(response.status, { "Content-Type": "application/json" });
+      res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(await response.text());
     } catch {
       res.writeHead(500);
@@ -91,7 +91,11 @@ it("clean enrollment -> approved chat-compatible job -> real outbound Python wor
     const call = (id: string, body: unknown) =>
       fetch(origin + "/api/computer/owner", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-test-owner": id },
+        headers: {
+          "content-type": "application/json",
+          "x-test-owner": id,
+          origin,
+        },
         body: JSON.stringify(body),
       });
     const provision = await call("alpha", { action: "provision" });
@@ -165,6 +169,79 @@ it("clean enrollment -> approved chat-compatible job -> real outbound Python wor
         { state: "succeeded" },
       ],
     });
+
+    // Exercise all owner button actions at the live HTTP boundary.
+    const list = await call("alpha", { action: "list" });
+    expect(list.status).toBe(200);
+    expect(list.headers.get("cache-control")).toBe("no-store");
+    expect(await list.json()).toMatchObject({
+      computer: { disabled: false },
+      jobs: [{ id, state: "succeeded" }],
+    });
+    const pending = async (idem: string) => {
+      const response = await call("alpha", {
+        action: "create",
+        botId: "bot",
+        idem,
+        payload,
+        requireApproval: true,
+      });
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { id: string }).id;
+    };
+    const rejectId = await pending("deny");
+    expect(
+      await (
+        await call("alpha", {
+          action: "approve",
+          id: rejectId,
+          expectedHash: payloadDigest(payload),
+          approved: false,
+        })
+      ).json(),
+    ).toEqual({ state: "cancelled" });
+    const cancelId = await pending("cancel");
+    await call("alpha", {
+      action: "approve",
+      id: cancelId,
+      expectedHash: payloadDigest(payload),
+      approved: true,
+    });
+    expect(
+      await (await call("alpha", { action: "cancel", id: cancelId })).json(),
+    ).toEqual({ state: "cancelled" });
+    expect((await call("alpha", { action: "wake" })).status).toBe(403);
+    expect((await call("alpha", { action: "disable" })).status).toBe(200);
+    expect((await call("alpha", { action: "reenroll" })).status).toBe(200);
+    expect((await call("alpha", { action: "provision" })).status).toBe(403);
+    const noSession = await call("", { action: "list" });
+    expect(noSession.status).toBe(401);
+    const foreign = await fetch(origin + "/api/computer/owner", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-owner": "alpha",
+        origin: "https://foreign.example.test",
+      },
+      body: JSON.stringify({ action: "list" }),
+    });
+    expect(foreign.status).toBe(403);
+    const timings: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      const start = performance.now();
+      const response = await call("alpha", { action: "list" });
+      expect(response.status).toBe(200);
+      await response.json();
+      timings.push(performance.now() - start);
+    }
+    timings.sort((a, b) => a - b);
+    console.info(
+      "Local route fixture 30 reads: p50",
+      timings[14]?.toFixed(1),
+      "ms; p95",
+      timings[28]?.toFixed(1),
+      "ms",
+    );
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
     await db.close();
