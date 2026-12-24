@@ -67,3 +67,60 @@ describe("AgentMail fixed read-only transport", () => {
     await expect(p.read(inbox, key)).rejects.toThrow();
   });
 });
+it("supports only a fixed encoded detail and idempotent, exact one-recipient send", async () => {
+  const fake = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          inbox_id: inbox,
+          message_id: "<m@example.test>",
+          from: "x",
+          timestamp: "2026-12-24T12:00:00Z",
+          text: "Body",
+          html: "private",
+        }),
+      ),
+    )
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          message_id: "sent",
+          thread_id: "thread",
+          private: "do not return",
+        }),
+      ),
+    );
+  const p = agentMailProvider(fake as typeof fetch);
+  expect(await p.detail(inbox, key, "<m@example.test>")).toMatchObject({
+    text: "Body",
+  });
+  const id = "12345678-1234-1234-1234-123456789abc";
+  expect(
+    await p.send(
+      inbox,
+      key,
+      { to: "dest@example.test", subject: "Test", text: "Exact." },
+      id,
+    ),
+  ).toEqual({ message_id: "sent", thread_id: "thread" });
+  expect(fake.mock.calls[0]?.[0]).toBe(
+    "https://api.agentmail.to/v0/inboxes/qa%2Btest%40agentmail.to/messages/%3Cm%40example.test%3E",
+  );
+  expect(fake.mock.calls[1]?.[0]).toBe(
+    "https://api.agentmail.to/v0/inboxes/qa%2Btest%40agentmail.to/messages/send",
+  );
+  expect(fake.mock.calls[1]?.[1]).toMatchObject({
+    method: "POST",
+    redirect: "error",
+    headers: { "Idempotency-Key": id },
+    body: JSON.stringify({
+      to: ["dest@example.test"],
+      subject: "Test",
+      text: "Exact.",
+      track_opens: false,
+    }),
+  });
+  await expect(p.detail(inbox, key, "..")).rejects.toThrow();
+  expect(fake).toHaveBeenCalledTimes(2);
+});

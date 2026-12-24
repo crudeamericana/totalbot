@@ -68,7 +68,8 @@ export default async function SetupPage() {
           <h2 className="text-heading text-ink">Dedicated agent email</h2>
           <p className="text-body text-ink-secondary">
             Optional. Get your own inbox through AgentMail, connect it, and view
-            recent incoming-mail details. Sending is not available yet.
+            recent incoming-mail details. Optional sending uses an approved
+            address list and a review step for each message.
           </p>
           <Button render={<Link href="/agent-mail" />}>
             Set up agent email

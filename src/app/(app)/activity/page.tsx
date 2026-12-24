@@ -37,12 +37,12 @@ export default async function ActivityPage() {
         </Link>
         <section className="space-y-3 rounded-xl border border-line p-4">
           <h2 className="font-semibold">Needs your attention</h2>
-          {data.filePending + data.appPending === 0 ? (
+          {data.filePending + data.appPending + data.mailPending === 0 ? (
             <p>All caught up.</p>
           ) : (
             <p>
-              {data.filePending + data.appPending} request(s) waiting for your
-              approval.
+              {data.filePending + data.appPending + data.mailPending} request(s)
+              waiting for your approval.
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -51,6 +51,9 @@ export default async function ActivityPage() {
             </Button>
             <Button render={<Link href="/app-actions" />}>
               Apps ({data.appPending})
+            </Button>
+            <Button render={<Link href="/mail-approvals" />}>
+              Mail ({data.mailPending})
             </Button>
           </div>
         </section>

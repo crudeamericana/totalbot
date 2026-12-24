@@ -262,6 +262,32 @@ describe("runBotTurn", () => {
     );
   });
 
+  it("only gives mail request/status tools to the main assistant in web chat", async () => {
+    for (const [isMain, channel] of [
+      [true, "web"],
+      [true, "telegram"],
+      [false, "web"],
+    ] as const) {
+      await db.bot.update({ where: { id: botId }, data: { isMain } });
+      const { model, deps } = setup([{ text: "Hi" }]);
+      const turn = await runBotTurn(
+        {
+          botId,
+          messages: [userMessage("mail-" + isMain + channel, "Hi")],
+          source: { kind: "chat", threadId, channel },
+        },
+        deps,
+      );
+      await turn.finished;
+      const names = (model.doStreamCalls[0]?.tools ?? [])
+        .map((t) => t.name)
+        .filter((n) => n.startsWith("mail_"));
+      expect(names.sort()).toEqual(
+        isMain && channel === "web" ? ["mail_get_action", "mail_request"] : [],
+      );
+    }
+  });
+
   it("does not expose generic provider, memory mutation or management tools on automation turns", async () => {
     const composioTools = vi.fn(async () => ({
       gmail_send: tool({
