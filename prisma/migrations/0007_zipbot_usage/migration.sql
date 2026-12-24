@@ -1,0 +1,10 @@
+CREATE TABLE "ZipbotUsageSettings" (
+ "ownerId" TEXT PRIMARY KEY REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+ "dailyLimit" INTEGER NOT NULL CHECK ("dailyLimit" BETWEEN 1 AND 1000)
+);
+CREATE TABLE "ZipbotUsageDay" (
+ "ownerId" TEXT NOT NULL REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+ "day" TEXT NOT NULL,
+ "admitted" INTEGER NOT NULL DEFAULT 0 CHECK ("admitted">=0),
+ PRIMARY KEY ("ownerId","day")
+);

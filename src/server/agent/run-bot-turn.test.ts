@@ -1,3 +1,8 @@
+import {
+  DailyUsageLimitError,
+  setDailyLimit,
+  usageStatus,
+} from "~/server/usage/service";
 import { betterMemory } from "@bettermemory/core";
 import { openclaw } from "@bettermemory/core/openclaw";
 import { prismaStorage } from "@bettermemory/core/prisma";
@@ -200,6 +205,61 @@ describe("runBotTurn", () => {
           : [],
       );
     }
+  });
+
+  it("does not start another model call after the owner's durable cap", async () => {
+    await setDailyLimit(db, ownerId, 1);
+    const { model, deps } = setup([{ text: "first" }, { text: "never" }]);
+    const first = await runBotTurn(
+      { botId, messages: [userMessage("budget1", "Hello")], source: chat },
+      deps,
+    );
+    await first.finished;
+    expect((await usageStatus(db, ownerId)).admitted).toBe(1);
+    await expect(
+      runBotTurn(
+        {
+          botId,
+          messages: [userMessage("budget2", "Try again")],
+          source: chat,
+        },
+        deps,
+      ),
+    ).rejects.toThrow(DailyUsageLimitError);
+    expect(model.doStreamCalls).toHaveLength(1);
+  });
+
+  it("refuses a follow-up tool-loop inference when the first step uses the last slot", async () => {
+    await setDailyLimit(db, ownerId, 1);
+    const { model, deps } = setup(
+      [
+        { toolCall: { toolName: "weather_lookup", input: "{}" } },
+        { text: "never" },
+      ],
+      {
+        composioTools: async () => ({
+          weather_lookup: tool({
+            description: "Synthetic read",
+            inputSchema: z.object({}),
+            execute: async () => "ok",
+          }),
+        }),
+      },
+    );
+    const turn = await runBotTurn(
+      {
+        botId,
+        messages: [userMessage("budget-step", "Test a tool call")],
+        source: chat,
+      },
+      deps,
+    );
+    await turn.finished;
+    expect(model.doStreamCalls).toHaveLength(1);
+    expect((await usageStatus(db, ownerId)).admitted).toBe(1);
+    expect(await turn.failureMessage).toContain(
+      "Daily model-call limit reached",
+    );
   });
 
   it("does not expose generic provider, memory mutation or management tools on automation turns", async () => {
