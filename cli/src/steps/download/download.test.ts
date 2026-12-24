@@ -142,7 +142,7 @@ describe("download from a git ref", () => {
     expect(existsSync(join(dir, "ComposioHQ-botstack-abc123"))).toBe(false);
     const [url = "", init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe(
-      "https://api.github.com/repos/ComposioHQ/botstack/tarball/v1.2.3",
+      "https://api.github.com/repos/crudeamericana/totalbot/tarball/v1.2.3",
     );
     expect(new Headers(init?.headers).get("Authorization")).toBeNull();
   });

@@ -14,7 +14,7 @@ const isDirectory = (path: string) => {
   }
 };
 
-/** Puts the template in `dir`: copies `template` when it is a folder, otherwise fetches it as a git ref of ComposioHQ/botstack. */
+/** Puts the template in `dir`: copies `template` when it is a folder, otherwise fetches it as a git ref of crudeamericana/totalbot. */
 export async function fetchTemplate(input: {
   template: string;
   dir: string;
@@ -26,7 +26,7 @@ export async function fetchTemplate(input: {
     copyLocalTemplate(template, dir);
     return;
   }
-  const path = `/repos/ComposioHQ/botstack/tarball/${template
+  const path = `/repos/crudeamericana/totalbot/tarball/${template
     .split("/")
     .map(encodeURIComponent)
     .join("/")}`;

@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Totalbot's first-run wizard. No cloud action in --dry-run mode."""
+import argparse
+import getpass
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import sys
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "tools/instabox"))
+import setup as instabox_setup
+
+def ask(message, default=""):
+    value = input(message + (f" [{default}]" if default else "") + ": ").strip()
+    return value or default
+
+def confirm(message):
+    return ask(message + " (type YES to continue)") == "YES"
+
+def run(args, cwd=ROOT, capture=False, env=None):
+    result = subprocess.run(args, cwd=cwd, check=True, text=True,
+                            stdout=subprocess.PIPE if capture else None, env=env)
+    return result.stdout.strip() if capture else None
+
+def need(name, instruction):
+    if not shutil.which(name):
+        raise ValueError(f"Install {name}: {instruction}. Then rerun python setup.py")
+
+def origin(value, local=False):
+    if local and value == "http://localhost:3000":
+        return value
+    return instabox_setup.checked_origin(value)
+
+def account(box):
+    # Provider performs authentication and stores its own credentials.
+    try:
+        run([box, "whoami"])
+    except subprocess.CalledProcessError:
+        run([box, "login"])
+        run([box, "whoami"])
+
+def cloud(directory):
+    need("pnpm", "https://pnpm.io/installation")
+    need("node", "Node 26.15 or later: https://nodejs.org")
+    need("gh", "https://cli.github.com")
+    if not confirm("Create or resume your dedicated Vercel project, GitHub repository, database/Redis and deployment? Review provider plans and charges; use a test database, never a customer database"):
+        return None
+    run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"])
+    # Reuse the complete upstream installer and its non-secret state, account binding and pricing gates.
+    state_path = directory / ".botstack/setup.json"
+    if state_path.is_file():
+        state = json.loads(state_path.read_text())
+        ref = state.get("templateRef") or "main"
+    else:
+        # A Git checkout pins the code users downloaded. ZIP downloads use current main.
+        try: ref = run(["git", "rev-parse", "HEAD"], capture=True) if (ROOT / ".git").exists() else "main"
+        except (subprocess.CalledProcessError, FileNotFoundError): ref = "main"
+    child_env = dict(os.environ)
+    if not state_path.is_file():
+        model = ask("Model access: gateway (Vercel built-in) or byok (your Gateway API key)", "gateway")
+        if model == "byok":
+            key = getpass.getpass("Vercel AI Gateway API key (masked): ").strip()
+            if not key: raise ValueError("Missing AI Gateway key")
+            child_env["AI_GATEWAY_API_KEY"] = key
+        elif model != "gateway":
+            raise ValueError("Choose gateway or byok")
+    run(["pnpm", "--filter", "create-botstack", "exec", "node", "bin/create-botstack.ts",
+         "--template", ref, "--dir", str(directory)], env=child_env)
+    state = json.loads(state_path.read_text())
+    if "deploy" not in state.get("completedSteps", []):
+        raise ValueError("Deployment is not complete; rerun this wizard to resume")
+    matches = [r for r in state.get("resources", []) if r["kind"] == "deployment"
+               and r["status"] == "created" and r.get("url")]
+    if len(matches) != 1:
+        raise ValueError("Cannot establish the deployed URL; inspect your Vercel project")
+    return origin(matches[0]["url"])
+
+def local_env():
+    env = ROOT / ".env"
+    if env.exists():
+        if env.is_symlink() or not env.is_file():
+            raise ValueError("Unsafe .env")
+        print("Existing .env retained. Verify dedicated database and Redis before continuing.")
+        return
+    values = {
+        "DATABASE_URL": getpass.getpass("Dedicated Postgres URL: "),
+        "REDIS_URL": getpass.getpass("Redis TCP URL: "),
+        "COMPOSIO_API_KEY": getpass.getpass("Composio API key (required by upstream): "),
+        "AI_GATEWAY_API_KEY": getpass.getpass("Your Vercel AI Gateway API key: "),
+        "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
+        "BETTER_AUTH_URL": "http://localhost:3000"
+    }
+    for key, value in values.items():
+        if not value or any(c in value for c in '\n\r"\\$'):
+            raise ValueError(f"Missing or unsafe {key}; configure .env privately and retry")
+    for key, schemes in [("DATABASE_URL", ("postgres", "postgresql")), ("REDIS_URL", ("redis", "rediss"))]:
+        p = urlparse(values[key])
+        if p.scheme not in schemes or not p.hostname:
+            raise ValueError(f"Invalid {key}")
+    fd = os.open(env, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as file:
+        for k, v in values.items():
+            file.write(f'{k}="{v}"\n')
+
+def local():
+    need("pnpm", "https://pnpm.io/installation")
+    need("node", "Node 26.15 or later: https://nodejs.org")
+    if not confirm("Start a local development control plane using your dedicated Postgres and Redis? Migrations modify its schema"):
+        return
+    local_env()
+    run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"])
+    run(["pnpm", "exec", "prisma", "generate"])
+    run(["pnpm", "exec", "prisma", "migrate", "deploy"])
+    print("Local control plane: http://localhost:3000. In another terminal, run python setup.py --worker-only, choose local.")
+    run(["pnpm", "dev", "--hostname", "127.0.0.1"])
+
+def pick_machine(default="NEW"):
+    run(["instabox", "ls"])
+    machine = ask("Existing dedicated Linux machine ID/name, or type NEW", default)
+    if machine == "NEW":
+        name = instabox_setup.checked_machine(ask("New machine name", "totalbot-office"))
+        print("Review your workspace plan at https://instabox.sh/pricing. This may incur compute/storage charges.")
+        if not confirm(f"Create dedicated Linux machine {name} in your personal workspace (idle pause enabled, no vault or org secrets)"):
+            return None
+        # Never retry ambiguous creation. List again on resume.
+        raw = run(["instabox", "create", "--name", name, "--template", "agent-browser",
+                   "--auto-suspend", "10m", "--secrets", "none", "--no-vault", "--json"], capture=True)
+        created = json.loads(raw)
+        machine = created.get("id", "")
+        if not machine.startswith("m_"):
+            raise ValueError("Machine not verified; list your machines before retrying")
+    machine = instabox_setup.checked_machine(machine)
+    run(["instabox", "get", machine])
+    return machine
+
+def worker(target, host, state_path=None):
+    host = origin(host, local=(target == "local"))
+    print(f"Open {host}/computer after signing in as the intended owner. Verify your deployment before entering any code.")
+    mode = ask("Worker action: enroll, resume, replace or skip", "enroll")
+    if mode == "skip": return
+    if mode not in {"enroll", "resume", "replace"}: raise ValueError("Invalid worker action")
+    if target == "instabox":
+        if not host.startswith("https://"): raise ValueError("InstaBox requires a publicly reachable HTTPS control plane")
+        need("instabox", "https://instabox.sh/docs/reference/cli (install official CLI)")
+        account("instabox")
+        saved = {}
+        if state_path and state_path.is_file():
+            saved = json.loads(state_path.read_text())
+        machine = pick_machine(saved.get("machine", "NEW") if saved.get("origin") == host else "NEW")
+        if machine is None: return
+        if state_path:
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            state_path.write_text(json.dumps({"origin": host, "machine": machine}) + "\n")
+        if not confirm(f"Install and run a 30-second worker window on {machine}? May wake it and incur compute charges"):
+            return
+        instabox_setup.install(machine, host, 30, True, mode != "resume", mode == "replace")
+    elif target == "local":
+        if os.name != "posix":
+            raise ValueError("Local worker requires Linux (Windows: use WSL Linux); native Windows is not supported")
+        home = Path.home() / ".totalbot"
+        ident = hashlib.sha256(host.encode()).hexdigest()[:16]
+        base, workspace = home / ("device-" + ident), home / ("workspace-" + ident)
+        bootstrap = [sys.executable, str(ROOT / "tools/instabox/bootstrap.py"), "--origin", host,
+                     "--base", str(base), "--workspace", str(workspace), "--seconds", "30"]
+        if mode != "resume": bootstrap += ["--enroll"]
+        if mode == "replace": bootstrap += ["--replace-device"]
+        # The bootstrap imports the same worker from its own source tree.
+        env = {**os.environ, "PYTHONPATH": str(ROOT / "tools/totalbot-spike")}
+        subprocess.run(bootstrap, check=True, env=env)
+    else:
+        raise ValueError("Unknown worker target")
+    print("Worker window returned. Confirm heartbeat in Computer; execute a harmless approved file job to verify end-to-end. No unattended wake is enabled.")
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--worker-only", action="store_true")
+    parser.add_argument("--dir", type=Path, default=ROOT.parent / "totalbot-install")
+    args = parser.parse_args()
+    if args.dry_run:
+        print("No calls or writes. Choose Vercel (GitHub + Vercel sign-in; installer creates project and stores) or local (existing Postgres/Redis, gateway API key). Choose InstaBox device-code login or your own Linux worker. Confirm charges before creation/wake.")
+        return
+    if not sys.stdin.isatty():
+        raise ValueError("Run setup in an interactive terminal; secret prompts must not be redirected")
+    if args.worker_only:
+        host = ask("Control plane origin", "http://localhost:3000")
+    else:
+        choice = ask("Control plane: vercel or local", "vercel")
+        if choice == "local":
+            local()
+            return
+        if choice != "vercel": raise ValueError("Choose vercel or local")
+        host = cloud(args.dir.resolve())
+        if host is None: return
+    target = ask("Computer: instabox or local (your own Linux compute)", "local" if host.startswith("http:") else "instabox")
+    worker(target, host, None if args.worker_only else args.dir.resolve() / ".botstack/totalbot-worker.json")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError, KeyboardInterrupt) as exc:
+        print("Setup stopped. Re-run to resume; inspect provider state before retrying uncertain resource creation.", file=sys.stderr)
+        if isinstance(exc, ValueError): print(str(exc), file=sys.stderr)
+        sys.exit(1)
+

@@ -16,6 +16,8 @@ The end-to-end test uses the real HTTP handlers and Python bootstrap against an 
 
 ## Provider prerequisites (operator-authorized only)
 
+Use the [first-run wizard](ONBOARDING.md) for the recommended account-first flow. The following manual checklist is an alternative, not a requirement to create a project first.
+
 1. Import this repository into an internal Vercel project. Confirm project/runtime plan supports the upstream Node 26 requirement, Vercel queue/schedule beta configuration, and build limits. Do not select a paid plan or integration without reviewing charges.
 2. Provision dedicated **test** Postgres and Redis databases. The upstream build runs migrations, so never connect a shared/customer database for the initial test.
 3. Configure server secrets through Vercel: `DATABASE_URL`, optionally unpooled migration URL `DATABASE_URL_UNPOOLED`, `REDIS_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `COMPOSIO_API_KEY` (upstream config still requires it), and an approved AI Gateway credential or Vercel-provided OIDC. Review the selected model and spend cap before using chat. Optional Slack/Photon integrations are not prerequisites for the computer smoke.

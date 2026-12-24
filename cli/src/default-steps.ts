@@ -318,6 +318,12 @@ export const defaultSteps: StepTable = {
       log,
       yes: ctx.args.yes,
     });
+    // Optional BYOK uses the official AI Gateway key, not a consumer subscription.
+    const gatewayKey = ctx.env.AI_GATEWAY_API_KEY?.trim();
+    if (gatewayKey) {
+      log.registerSecret(gatewayKey);
+      ctx.keys.AI_GATEWAY_API_KEY = gatewayKey;
+    }
     await keepOnVercel(ctx, ctx.keys);
   },
 

@@ -2,7 +2,7 @@ import { completeStep, loadSetupState } from "../../state/setup-state.ts";
 import { fetchTemplate } from "./_utils/fetch-template.ts";
 
 /**
- * Puts the template in `dir`: copies `template` when it is a folder, otherwise fetches it as a git ref of ComposioHQ/botstack.
+ * Puts the template in `dir`: copies `template` when it is a folder, otherwise fetches it as a git ref of crudeamericana/totalbot.
  * Does nothing once the setup state in `dir` has the step done.
  */
 export async function download(input: {

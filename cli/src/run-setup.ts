@@ -2,7 +2,6 @@ import { resolve } from "node:path";
 import type { Env } from "./answers/_utils/raw-answers.ts";
 import type { CliArgs } from "./answers/parse-args.ts";
 import type { PromptFn } from "./answers/prompt-fn.ts";
-import { cliVersion } from "./cli-version.ts";
 import { defaultSteps } from "./default-steps.ts";
 import {
   botstackIssuesUrl,
@@ -59,13 +58,13 @@ export async function runSetup(input: {
   const out =
     input.out ?? ((line: string) => process.stdout.write(`${line}\n`));
   const cwd = input.cwd ?? process.cwd();
-  const template = args.template ?? `v${cliVersion}`;
+  const template = args.template ?? "main";
   if (template.includes(".."))
     throw new SetupError({
       step: "download",
       userMessage: "The --template value is not allowed",
       why: `"${template}" contains "..", which could point outside the Botstack repository.`,
-      fix: "Pass a branch, tag or commit of ComposioHQ/botstack, or a path to a local template folder without ..",
+      fix: "Pass a branch, tag or commit of crudeamericana/totalbot, or a path to a local template folder without ..",
     });
 
   const stopAfter = (input.env.BOTSTACK_E2E_STOP_AFTER ?? "").trim();
