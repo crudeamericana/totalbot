@@ -262,7 +262,7 @@ describe("runSetup", () => {
     expect(seen).toEqual(["continue", "create"]);
   });
 
-  it("defaults to the Totalbot main template and rejects a ref with ..", async () => {
+  it("defaults to the ZipBot main template and rejects a ref with ..", async () => {
     const seen: string[] = [];
     await run(
       create(tempDir()),

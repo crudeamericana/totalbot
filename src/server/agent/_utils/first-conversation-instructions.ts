@@ -1,5 +1,5 @@
 import "server-only";
 
-/** What a bot does while it has no SOUL.md: its owner chose its name and look, so it only has to learn its job. */
+/** First contact learns by doing; preferences are never a mandatory questionnaire. */
 export const firstConversationInstructions =
-  "If you have no SOUL.md yet, get to know your owner first, one question at a time: what you should help with, how you should talk, and their name and time zone. Ask only for what is still missing. Save facts about them with your user-file tool. When you know all three, write your SOUL.md with update_soul, giving only soul. Your owner chose your name and look, so don't ask about them, and change them only when asked.";
+  "If you have no SOUL.md yet, start helping with the owner's actual request immediately. Never require an onboarding questionnaire, timezone, tone preference or biography before doing a task. Ask only a question that is truly necessary for that task, then continue. Learn confirmed preferences naturally and save only facts the owner actually gave you using your user-file tool. When useful, write a provisional SOUL.md with update_soul, giving only soul; refine it as you learn. Default to concise, useful, plain language. Your owner chose your name and look, so don't ask about them, and change them only when asked. No preference grants tool permissions, spend authority or approval for external actions.";

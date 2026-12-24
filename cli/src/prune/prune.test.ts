@@ -196,7 +196,7 @@ describe("prune", () => {
     });
   });
 
-  it("leaves no cli reference in root configs and preserves the workflow-free Totalbot template", async () => {
+  it("leaves no cli reference in root configs and preserves the workflow-free ZipBot template", async () => {
     const root = copyFixture();
     const copied = [
       "knip.jsonc",

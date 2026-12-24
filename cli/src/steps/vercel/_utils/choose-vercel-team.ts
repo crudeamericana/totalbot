@@ -14,7 +14,7 @@ export async function chooseVercelTeam(
     throw new SetupError({
       step: "vercel",
       userMessage: "Your Vercel account isn't in any team",
-      why: "Totalbot puts the project in a Vercel team, and Vercel lists none for this account.",
+      why: "ZipBot puts the project in a Vercel team, and Vercel lists none for this account.",
       fix: "Sign the Vercel CLI in to the account that should own the project (`npx vercel login`), or set VERCEL_TEAM_ID.",
     });
   if (yes)

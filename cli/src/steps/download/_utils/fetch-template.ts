@@ -41,7 +41,7 @@ export async function fetchTemplate(input: {
     if (!(caught instanceof HttpStatusError)) throw caught;
     throw new SetupError({
       step,
-      userMessage: `Couldn't download Totalbot version ${template}`,
+      userMessage: `Couldn't download ZipBot version ${template}`,
       why:
         caught.status === 404 || caught.status === 401
           ? `GitHub has no ref "${template}", or couldn't be reached with this sign-in.`

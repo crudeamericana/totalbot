@@ -252,7 +252,7 @@ describe("channels.addPhone", () => {
     ).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
       message:
-        "iMessage isn't set up for this app. Run python setup.py again from your downloaded Totalbot folder to add it.",
+        "iMessage isn't set up for this app. Run python setup.py again from your downloaded ZipBot folder to add it.",
     });
   });
 

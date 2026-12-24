@@ -81,8 +81,14 @@ export function AccountMenu({
         >
           Settings
         </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/setup" />}>
+          Get started
+        </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/computer" />}>
-          Computer
+          Computer and approvals
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/assistants" />}>
+          Extra assistants
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem icon={<IconLogout />} onClick={() => void signOut()}>

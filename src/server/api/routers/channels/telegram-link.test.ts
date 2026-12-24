@@ -68,7 +68,7 @@ describe("channels.telegramLink", () => {
     ).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
       message:
-        "Telegram isn't set up for this app. Run python setup.py again from your downloaded Totalbot folder to add it.",
+        "Telegram isn't set up for this app. Run python setup.py again from your downloaded ZipBot folder to add it.",
     });
     expect(await db.linkCode.count()).toBe(0);
   });

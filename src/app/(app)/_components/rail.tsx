@@ -4,13 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion as animated } from "motion/react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { useState } from "react";
 
 import {
   AccountMenu,
   type AccountUser,
 } from "~/app/(app)/_components/account-menu";
-import { CreateBotDialog } from "~/app/(app)/_components/create-bot-dialog";
 import { RailBot } from "~/app/(app)/_components/rail-bot";
 import { IconButton } from "~/design-system/components/button";
 import { Tooltip } from "~/design-system/components/tooltip";
@@ -18,7 +16,6 @@ import {
   IconCircleWarning,
   IconBlocks,
   IconBlocksFill,
-  IconPlus,
 } from "~/design-system/icons";
 import { motion } from "~/styles/motion";
 import { useTRPC } from "~/trpc/react";
@@ -41,7 +38,9 @@ export function Rail({ user }: { user: AccountUser }) {
   const pathname = usePathname();
   const inSettings = pathname.startsWith("/settings");
   const inConnections = pathname.startsWith("/connections");
-  const [creating, setCreating] = useState(false);
+  const visible = (bots.data ?? []).filter(
+    (bot) => bot.isMain || bot.id === botId,
+  );
 
   return (
     <nav
@@ -61,11 +60,11 @@ export function Rail({ user }: { user: AccountUser }) {
         </Tooltip>
       ) : (
         <ul
-          aria-label="Your bots"
+          aria-label="Your assistant"
           className="flex min-h-0 flex-col items-center gap-2 overflow-y-auto p-1"
         >
           <AnimatePresence initial={false}>
-            {(bots.data ?? []).map((bot) => (
+            {visible.map((bot) => (
               <animated.li
                 key={bot.id}
                 layout
@@ -80,20 +79,10 @@ export function Rail({ user }: { user: AccountUser }) {
           </AnimatePresence>
         </ul>
       )}
-      <Tooltip content="New bot" side="right">
+      <Tooltip content="Connect apps" side="right">
         <IconButton
           size="lg"
-          aria-label="New bot"
-          onClick={() => setCreating(true)}
-        >
-          <IconPlus />
-        </IconButton>
-      </Tooltip>
-      <CreateBotDialog open={creating} onOpenChange={setCreating} />
-      <Tooltip content="Connections" side="right">
-        <IconButton
-          size="lg"
-          aria-label="Connections"
+          aria-label="Connect apps"
           aria-current={inConnections ? "page" : undefined}
           className="mt-auto aria-[current=page]:bg-wash-strong aria-[current=page]:text-ink"
           render={<Link href="/connections" />}

@@ -10,8 +10,8 @@ import { ThemeScript } from "~/design-system/theme/theme-script";
 import { TRPCReactProvider } from "~/trpc/react";
 
 export const metadata: Metadata = {
-  title: "Totalbot",
-  description: "Your personal AI agents, connected to your computer.",
+  title: "ZipBot",
+  description: "Your AI assistant, ready to work.",
 };
 
 const geist = Geist({

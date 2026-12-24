@@ -50,7 +50,7 @@ describe("createBotstackEnv", () => {
 
   it("defaults the model", () => {
     expect(createBotstackEnv(requiredEnv).BOTSTACK_DEFAULT_MODEL).toBe(
-      "anthropic/claude-opus-5.5",
+      "openai/gpt-5-mini",
     );
   });
 });

@@ -14,6 +14,6 @@ export class NotImplementedModuleError extends BotstackError {
     options: { action?: ErrorAction } = {},
   ) {
     super(`module ${moduleId} is a stub`, options);
-    this.userMessage = `${feature} isn't built yet in this app. Build it in src/modules/${moduleId}, or run python setup.py again from your downloaded Totalbot folder and pick a different option.`;
+    this.userMessage = `${feature} isn't built yet in this app. Build it in src/modules/${moduleId}, or run python setup.py again from your downloaded ZipBot folder and pick a different option.`;
   }
 }

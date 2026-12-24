@@ -34,7 +34,7 @@ describe("promptMissing, default model", () => {
     );
     const model = selects.find((q) => q.message.startsWith("Default model"));
     expect(model?.options[0]?.hint).toBe("free");
-    expect(answers.defaultModel).toBe("alibaba/qwen4-35b-a3b");
+    expect(answers.defaultModel).toBe("openai/gpt-5-mini");
   });
 
   it("says which models need AI Gateway credit and where to find free-credit ones", async () => {
@@ -65,6 +65,7 @@ describe("promptMissing, default model", () => {
     ])
       expect(hints[paid]).toBe("needs AI Gateway credit");
     for (const free of [
+      "openai/gpt-5-mini",
       "alibaba/qwen4-35b-a3b",
       "thinkingmachines/inkling-2-small",
       "meta/muse-ember",

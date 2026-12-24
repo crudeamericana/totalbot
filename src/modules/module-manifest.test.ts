@@ -204,7 +204,7 @@ describe("module stubs", () => {
       new NotImplementedModuleError("The Slack channel", "channels/slack")
         .userMessage,
     ).toBe(
-      "The Slack channel isn't built yet in this app. Build it in src/modules/channels/slack, or run python setup.py again from your downloaded Totalbot folder and pick a different option.",
+      "The Slack channel isn't built yet in this app. Build it in src/modules/channels/slack, or run python setup.py again from your downloaded ZipBot folder and pick a different option.",
     );
   });
 
@@ -215,7 +215,7 @@ describe("module stubs", () => {
     expect(result.code).toBe("NOT_IMPLEMENTED");
     expect(getHTTPStatusCodeFromError(result)).toBe(501);
     expect(result.message).toBe(
-      "The Slack channel isn't built yet in this app. Build it in src/modules/channels/slack, or run python setup.py again from your downloaded Totalbot folder and pick a different option.",
+      "The Slack channel isn't built yet in this app. Build it in src/modules/channels/slack, or run python setup.py again from your downloaded ZipBot folder and pick a different option.",
     );
   });
 });

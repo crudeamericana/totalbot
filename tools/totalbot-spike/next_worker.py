@@ -1,5 +1,5 @@
 """Bounded outbound worker for the integrated Next API. No provider secrets in args."""
-import argparse, json, os, pathlib, urllib.request, urllib.error
+import argparse, json, os, pathlib, re, urllib.request, urllib.error
 from urllib.parse import urlparse
 from worker import execute
 
@@ -12,9 +12,16 @@ def call(base,credential,payload):
         raise ValueError("invalid control origin")
     if parsed.scheme!="https" and not(parsed.scheme=="http" and parsed.hostname in ("127.0.0.1","localhost")):
         raise ValueError("HTTPS required")
+    headers={"Authorization":"Bearer "+credential,"Content-Type":"application/json"}
+    bypass=os.environ.get("TOTALBOT_VERCEL_PROTECTION_BYPASS")
+    origin=os.environ.get("TOTALBOT_VERCEL_BYPASS_ORIGIN")
+    if bool(bypass)!=bool(origin):raise ValueError("incomplete Vercel protection configuration")
+    if bypass:
+        if parsed.scheme!="https" or base.rstrip("/")!=origin.rstrip("/") or not re.fullmatch(r"[A-Za-z0-9_-]{32,256}",bypass):
+            raise ValueError("invalid Vercel protection configuration")
+        headers["x-vercel-protection-bypass"]=bypass
     req=urllib.request.Request(base.rstrip("/")+"/api/computer/worker",
-        data=json.dumps(payload).encode(),
-        headers={"Authorization":"Bearer "+credential,"Content-Type":"application/json"})
+        data=json.dumps(payload).encode(),headers=headers)
     opener=urllib.request.build_opener(NoRedirect())
     with opener.open(req,timeout=15) as res:
         raw=res.read(65537)

@@ -57,7 +57,7 @@ export function formatUnexpectedError(
   options: FormatOptions,
 ): string {
   const lines = [
-    "✖ Totalbot installer hit a bug",
+    "✖ ZipBot installer hit a bug",
     `  Why: An unexpected ${error.name} stopped the setup.`,
     `  Fix: Report it at ${botstackIssuesUrl} and attach the log at ${options.logPath}.`,
     thenLine(options.resumable ? "resume" : "create", options.dir),

@@ -1,6 +1,6 @@
-# Totalbot
+# ZipBot
 
-Your always-on AI office agent control plane with an outbound persistent computer worker.
+Your free, open-source AI assistant. One conversation, optional specialists, and a computer you choose. Model and compute providers may charge for usage.
 
 - **[Start here: setup wizard](ONBOARDING.md)** — run `python setup.py` after downloading.
 - [Connect an InstaBox computer](INSTABOX.md)

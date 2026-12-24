@@ -49,7 +49,7 @@ export async function ensureVercelSignedIn(input: {
       });
     const problem = {
       userMessage: "You're not signed in to Vercel",
-      why: "Totalbot deploys your app with the Vercel CLI, so it needs you signed in.",
+      why: "ZipBot deploys your app with the Vercel CLI, so it needs you signed in.",
     };
     if (input.yes || fixesLeft === 0)
       throw new SetupError({

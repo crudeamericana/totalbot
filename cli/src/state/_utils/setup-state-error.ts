@@ -11,7 +11,7 @@ export function corruptStateError(
     step,
     userMessage: "Couldn't read your saved setup progress.",
     why: `${setupStatePath(dir)} isn't in the format this version of create-botstack expects.`,
-    fix: `Restore ${setupStatePath(dir)} from a backup, or delete it and start a new setup with a different project name: Totalbot never reuses a repository or project it has no record of.`,
+    fix: `Restore ${setupStatePath(dir)} from a backup, or delete it and start a new setup with a different project name: ZipBot never reuses a repository or project it has no record of.`,
     nextCommand: "create",
     cause,
   });

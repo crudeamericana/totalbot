@@ -54,8 +54,8 @@ export async function restoreChannelModule(input: {
       throw new SetupError({
         step: "channels",
         userMessage: `Couldn't add the ${label} channel`,
-        why: `The Totalbot version this bot was made from (${templateRef}) has no ${channel} channel.`,
-        fix: "Pick a channel that version has, or ask in the Totalbot repository how to move the bot to a newer version.",
+        why: `The ZipBot version this bot was made from (${templateRef}) has no ${channel} channel.`,
+        fix: "Pick a channel that version has, or ask in the ZipBot repository how to move the bot to a newer version.",
       });
     const manifest = moduleManifestSchema.parse(
       JSON.parse(await readFile(join(fromFolder, "module.json"), "utf8")),

@@ -5,7 +5,7 @@ export class PhotonNotConfiguredError extends BotstackError {
   readonly _tag = "PhotonNotConfiguredError";
   readonly trpcCode = "PRECONDITION_FAILED";
   readonly userMessage =
-    "iMessage and Telegram aren't set up for this app yet. Run python setup.py again from your downloaded Totalbot folder to set them up.";
+    "iMessage and Telegram aren't set up for this app yet. Run python setup.py again from your downloaded ZipBot folder to set them up.";
 
   constructor(missing: string) {
     super(`${missing} is not set`);

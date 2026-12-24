@@ -42,7 +42,7 @@ export async function ensureVercelProject(input: {
   const notOurs = (why: string) =>
     new SetupError({
       step: "vercel",
-      userMessage: `A Vercel project named ${name} already exists and Totalbot didn't create it`,
+      userMessage: `A Vercel project named ${name} already exists and ZipBot didn't create it`,
       why,
       fix: "Start a new setup with a different project name (set BOTSTACK_PROJECT_NAME).",
       nextCommand: "create",
@@ -110,7 +110,7 @@ export async function ensureVercelProject(input: {
       const sameId = record?.status === "created" && record.id === existing.id;
       if (!sameId && record?.status !== "intended")
         throw notOurs(
-          "It isn't in this project's setup record, and Totalbot never links a project it didn't create.",
+          "It isn't in this project's setup record, and ZipBot never links a project it didn't create.",
         );
       if (!sameId)
         await recordCreated(dir, "vercel", "vercelProject", name, existing.id);
@@ -123,7 +123,7 @@ export async function ensureVercelProject(input: {
         throw new SetupError({
           step: "vercel",
           userMessage: `The Vercel project ${name} is linked to ${linked}, not ${repoFullName}`,
-          why: "Totalbot does not relink a project silently, since that would redirect another repository's deploys.",
+          why: "ZipBot does not relink a project silently, since that would redirect another repository's deploys.",
           fix: `Link ${name} to ${repoFullName} in its Vercel Git settings, or start a new setup with a different project name.`,
         });
       return existing.id;
@@ -133,7 +133,7 @@ export async function ensureVercelProject(input: {
       throw new SetupError({
         step: "vercel",
         userMessage: `The Vercel project ${name} is gone`,
-        why: "Setup recorded it as created, but Vercel no longer has it in this team, so Totalbot won't silently make another.",
+        why: "Setup recorded it as created, but Vercel no longer has it in this team, so ZipBot won't silently make another.",
         fix: "Check that you chose the Vercel team that owns it, or start a new setup with another project name.",
       });
     await recordIntent(dir, "vercel", "vercelProject", name);
