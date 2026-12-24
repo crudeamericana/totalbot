@@ -58,3 +58,7 @@ read/write and SHA-256, not commands, browser automation or external sends.
 
 This is an additive internal development increment, not an enterprise security
 or reliability certification.
+
+## Clean-start smoke
+
+Run `pnpm exec vitest run src/server/computer/end-to-end.test.ts`. Uses synthetic Better Auth sessions, actual owner and worker HTTP route handlers, migrated PGlite, a temporary private workspace, and the actual Python bootstrap subprocess copied just as an installer would. Verifies cross-owner denial, exact approval, one-use enrollment, file write and durable result states. No real provider calls. Real Next deployment/auth and InstaBox must still be verified live.
