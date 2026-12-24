@@ -59,6 +59,17 @@ export async function POST(req: Request) {
     if ("error" in body) return send({ error: body.error }, body.status);
     const parsed = input.safeParse(body.data);
     if (!parsed.success) return send({ error: "Invalid request" }, 400);
+    if (
+      env.ZIPBOT_MODEL_MODE === "ollama_local" &&
+      parsed.data.action !== "status"
+    )
+      return send(
+        {
+          error:
+            "This session uses local AI. Restart setup to choose another model mode.",
+        },
+        409,
+      );
     if (parsed.data.action === "connect")
       return send({
         url: await startFree(

@@ -1,5 +1,6 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
+import localModels from "./shared/local-models.json" with { type: "json" };
 
 const defaultModel = "openai/gpt-5-mini";
 const gatewayKeyMessage =
@@ -31,7 +32,16 @@ const serverSchema = {
   }),
   // Plain chat and file jobs do not use Composio. A configured connection is explicitly optional.
   COMPOSIO_API_KEY: z.string().min(1).optional(),
-  ZIPBOT_MODEL_MODE: z.enum(["openrouter_free", "gateway"]).optional(),
+  ZIPBOT_MODEL_MODE: z
+    .enum(["openrouter_free", "gateway", "ollama_local"])
+    .optional(),
+  ZIPBOT_LOCAL_MODEL: z
+    .string()
+    .refine((id) => localModels.some((m) => m.id === id), {
+      error:
+        "Choose a reviewed ZipBot local model via python setup.py --local-models",
+    })
+    .optional(),
   ZIPBOT_SIGNUP_CODE: z
     .string()
     .regex(/^[A-Za-z0-9_-]{32,128}$/, {
@@ -105,6 +115,7 @@ export function createBotstackEnv(runtimeEnv, options = {}) {
       BETTER_AUTH_URL: runtimeEnv.BETTER_AUTH_URL,
       COMPOSIO_API_KEY: runtimeEnv.COMPOSIO_API_KEY,
       ZIPBOT_MODEL_MODE: runtimeEnv.ZIPBOT_MODEL_MODE,
+      ZIPBOT_LOCAL_MODEL: runtimeEnv.ZIPBOT_LOCAL_MODEL,
       ZIPBOT_SIGNUP_CODE: runtimeEnv.ZIPBOT_SIGNUP_CODE,
       ZIPBOT_LOCAL_WEB_ONLY: runtimeEnv.ZIPBOT_LOCAL_WEB_ONLY,
       AI_GATEWAY_API_KEY: runtimeEnv.AI_GATEWAY_API_KEY,
@@ -129,10 +140,35 @@ export function createBotstackEnv(runtimeEnv, options = {}) {
           (values) =>
             !("AI_GATEWAY_API_KEY" in shape) ||
             values.ZIPBOT_MODEL_MODE === "openrouter_free" ||
+            values.ZIPBOT_MODEL_MODE === "ollama_local" ||
             Boolean(values.AI_GATEWAY_API_KEY) ||
             Boolean(values.VERCEL_OIDC_TOKEN) ||
             values.VERCEL === "1",
           { error: gatewayKeyMessage, path: ["AI_GATEWAY_API_KEY"] },
+        )
+        .refine(
+          (values) =>
+            !("ZIPBOT_MODEL_MODE" in shape) ||
+            values.ZIPBOT_MODEL_MODE !== "ollama_local" ||
+            (values.ZIPBOT_LOCAL_WEB_ONLY === "1" &&
+              !values.VERCEL &&
+              !values.VERCEL_OIDC_TOKEN &&
+              values.BETTER_AUTH_URL === "http://localhost:3000" &&
+              !!values.ZIPBOT_LOCAL_MODEL &&
+              [values.DATABASE_URL, values.REDIS_URL].every((u) => {
+                try {
+                  return ["localhost", "127.0.0.1", "[::1]"].includes(
+                    new URL(String(u)).hostname,
+                  );
+                } catch {
+                  return false;
+                }
+              })),
+          {
+            error:
+              "On-device AI requires a loopback-only local ZipBot installation and reviewed model",
+            path: ["ZIPBOT_MODEL_MODE"],
+          },
         ),
     emptyStringAsUndefined: true,
     onValidationError: (issues) => {
@@ -151,6 +187,7 @@ export const env = createBotstackEnv(
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
     COMPOSIO_API_KEY: process.env.COMPOSIO_API_KEY,
     ZIPBOT_MODEL_MODE: process.env.ZIPBOT_MODEL_MODE,
+    ZIPBOT_LOCAL_MODEL: process.env.ZIPBOT_LOCAL_MODEL,
     ZIPBOT_SIGNUP_CODE: process.env.ZIPBOT_SIGNUP_CODE,
     ZIPBOT_LOCAL_WEB_ONLY: process.env.ZIPBOT_LOCAL_WEB_ONLY,
     AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,

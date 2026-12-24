@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 from urllib.parse import urlparse
-from tools import local_stack
+from tools import local_stack, local_models
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "tools/instabox"))
@@ -137,7 +137,7 @@ def cloud(directory, allow_paid_infra=False):
     show_signup(code,code_path)
     return origin(matches[0]["url"])
 
-def local_env(managed_urls=None):
+def local_env(managed_urls=None, model_override=None):
     env = ROOT / ".env"
     if env.exists() or env.is_symlink():
         if env.is_symlink() or not env.is_file():
@@ -146,13 +146,13 @@ def local_env(managed_urls=None):
             raise ValueError("Existing .env is not private. Restrict it with chmod 600 .env and retry.")
         print("Existing .env retained. Verify dedicated database and Redis before continuing.")
         return
-    model=ask("AI: free (no card; connect after setup) or byok (your existing Gateway API key)", "free")
-    if model not in ("free","byok"):raise ValueError("Choose free or byok")
+    model={"ollama_local":"local","openrouter_free":"free"}.get(model_override) or ask("AI: local (no account, download a model), free (no card, cloud OpenRouter), or byok (your own key)", "local")
+    if model not in ("local","free","byok"):raise ValueError("Choose local, free or byok")
     values = {
         "DATABASE_URL": managed_urls[0] if managed_urls else getpass.getpass("Dedicated Postgres URL: "),
         "REDIS_URL": managed_urls[1] if managed_urls else getpass.getpass("Redis TCP URL: "),
-        "COMPOSIO_API_KEY": getpass.getpass("Composio key (optional; press Enter to skip apps): "),
-        "ZIPBOT_MODEL_MODE": "openrouter_free" if model=="free" else "gateway",
+        "COMPOSIO_API_KEY": "" if model=="local" else getpass.getpass("Composio key (optional; press Enter to skip apps): "),
+        "ZIPBOT_MODEL_MODE": "ollama_local" if model=="local" else "openrouter_free" if model=="free" else "gateway",
         **({"AI_GATEWAY_API_KEY":getpass.getpass("Your Vercel AI Gateway API key: ")} if model=="byok" else {}),
         "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
         "ZIPBOT_SIGNUP_CODE": secrets.token_urlsafe(32),
@@ -183,7 +183,7 @@ def local_preflight():
     if pnpm_version!="12.29.0":
         raise ValueError("Use the pinned pnpm 12.29.0 from https://pnpm.io/installation, then rerun setup.")
 
-def local_runtime_env(managed_urls=None):
+def local_runtime_env(managed_urls=None, model_override=None):
     # Prisma gives DATABASE_URL_UNPOOLED precedence and Next loads .env.local.
     # Do not let an ambient production URL or an unreviewed override redirect migrations.
     override=ROOT/".env.local"
@@ -214,20 +214,33 @@ def local_runtime_env(managed_urls=None):
         if explicit.scheme not in ("postgres","postgresql") or not explicit.hostname:raise ValueError("Invalid unpooled database URL")
         if requested["DATABASE_URL_UNPOOLED"]!=requested["DATABASE_URL"] and not confirm("Your private .env specifies a separate direct migration database. Confirm it belongs to this same dedicated ZipBot database"):
             raise ValueError("Migration cancelled")
-    if requested.get("ZIPBOT_MODEL_MODE","gateway") not in ("gateway","openrouter_free"):
+    if model_override is not None:
+        if model_override not in ("ollama_local","openrouter_free"):
+            raise ValueError("Invalid runtime model override")
+        requested["ZIPBOT_MODEL_MODE"]=model_override
+    if requested.get("ZIPBOT_MODEL_MODE","gateway") not in ("gateway","openrouter_free","ollama_local"):
         raise ValueError("Invalid ZIPBOT_MODEL_MODE")
-    if requested.get("ZIPBOT_MODEL_MODE")!="openrouter_free" and not requested.get("AI_GATEWAY_API_KEY"):
+    if requested.get("ZIPBOT_MODEL_MODE")=="ollama_local":
+        # Local inference must not silently store chats in a hosted database.
+        for name in ("DATABASE_URL","DATABASE_URL_UNPOOLED","REDIS_URL"):
+            if name in requested and urlparse(requested[name]).hostname not in ("localhost","127.0.0.1","::1"):
+                raise ValueError("Local AI needs local Postgres and Redis. Choose Docker or your own loopback-only stores; no migration attempted.")
+        requested.pop("AI_GATEWAY_API_KEY",None)
+    if requested.get("ZIPBOT_MODEL_MODE") not in ("openrouter_free","ollama_local") and not requested.get("AI_GATEWAY_API_KEY"):
         raise ValueError("Local setup needs your private AI_GATEWAY_API_KEY in .env: https://vercel.com/ai-gateway")
     if len(requested.get("BETTER_AUTH_SECRET",""))<32:
         raise ValueError("Local .env needs a private BETTER_AUTH_SECRET of at least 32 characters")
     if requested.get("BETTER_AUTH_URL")!="http://localhost:3000":
         raise ValueError("Local .env must use BETTER_AUTH_URL=http://localhost:3000")
-    child={k:v for k,v in os.environ.items() if k not in names and k not in {"VERCEL","NODE_ENV"} and not k.startswith("VERCEL_")}
+    child={k:v for k,v in os.environ.items() if k not in names and k not in {"VERCEL","NODE_ENV","ZIPBOT_LOCAL_MODEL","NODE_USE_ENV_PROXY"} and not k.startswith("VERCEL_")}
+    if requested.get("ZIPBOT_MODEL_MODE")=="ollama_local":
+        child={k:v for k,v in child.items() if k.lower() not in ("http_proxy","https_proxy","all_proxy","no_proxy")}
+        child["NO_PROXY"]="127.0.0.1,localhost"
     child.update(requested)
     child["ZIPBOT_LOCAL_WEB_ONLY"]="1"
     return child
 
-def local():
+def local(model_override=None):
     local_preflight()
     if not confirm("Start ZipBot on this computer? The wizard will install locked dependencies and migrate only its selected database"):
         return
@@ -242,21 +255,29 @@ def local():
             return
         values=local_stack.config(ROOT)
         managed_urls=local_stack.urls(values)
-        local_env(managed_urls)
-        runtime=local_runtime_env(managed_urls)
+        local_env(managed_urls,model_override) if model_override else local_env(managed_urls)
+        runtime=local_runtime_env(managed_urls,model_override)
         local_stack.start(ROOT,values,run)
     elif mode=="existing":
-        local_env()
-        runtime=local_runtime_env()
+        local_env(model_override=model_override) if model_override else local_env()
+        runtime=local_runtime_env(model_override=model_override)
     else:
         raise ValueError("Choose docker or existing")
-    run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"])
-    run(["pnpm", "--filter", "open-bot-avatar", "build"])
-    run(["pnpm", "exec", "prisma", "generate"])
-    run(["pnpm", "exec", "prisma", "migrate", "deploy"],env=runtime)
-    show_signup(runtime.get("ZIPBOT_SIGNUP_CODE"),ROOT/".env")
-    print("Local control plane: http://localhost:3000. Open it and create your account; click Start ZipBot. Optional worker: python setup.py --worker-only.")
-    run(["pnpm", "dev", "--hostname", "127.0.0.1"], env=runtime)
+    def start_web():
+        run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"])
+        run(["pnpm", "--filter", "open-bot-avatar", "build"])
+        run(["pnpm", "exec", "prisma", "generate"])
+        run(["pnpm", "exec", "prisma", "migrate", "deploy"],env=runtime)
+        show_signup(runtime.get("ZIPBOT_SIGNUP_CODE"),ROOT/".env")
+        print("Local control plane: http://localhost:3000. Open it and create your account; click Start ZipBot. Optional worker: python setup.py --worker-only.")
+        run(["pnpm", "dev", "--hostname", "127.0.0.1"], env=runtime)
+    if runtime.get("ZIPBOT_MODEL_MODE")=="ollama_local":
+        # The managed daemon lives only for the web session; never silently fall back.
+        with local_models.prepare(ROOT, ask, confirm) as model:
+            runtime["ZIPBOT_LOCAL_MODEL"]=model
+            start_web()
+    else:
+        start_web()
 
 def stop_local():
     path=ROOT/local_stack.FILE
@@ -297,6 +318,7 @@ def worker(target, host, state_path=None):
     if target == "instabox":
         if not host.startswith("https://"): raise ValueError("InstaBox requires a publicly reachable HTTPS control plane")
         need("instabox", "https://instabox.sh/docs/reference/cli (install official CLI)")
+        print("InstaBox is optional. New Free accounts may require provider card verification; GPU machines are paid. Your own local computer needs neither.")
         account("instabox")
         saved = {}
         if state_path and state_path.is_file():
@@ -330,16 +352,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--worker-only", action="store_true")
+    local_options = parser.add_mutually_exclusive_group()
+    local_options.add_argument("--scan-local-models", action="store_true", help="Read local hardware and show model recommendations; no writes/downloads")
+    local_options.add_argument("--local-models", action="store_true", help="Start a local ZipBot session with a curated offline model")
+    local_options.add_argument("--free-models", action="store_true", help="Start a local ZipBot session using OpenRouter instead of on-device inference")
     parser.add_argument("--allow-paid-infra", action="store_true",
                         help="Advanced only: allow existing paid hosting plans after explicit confirmation")
     parser.add_argument("--stop-local", action="store_true", help="Stop only this installation's local stores, without deleting data")
     parser.add_argument("--dir", type=Path, default=ROOT.parent / "totalbot-install")
     args = parser.parse_args()
+    if args.scan_local_models:
+        if args.worker_only or args.stop_local: raise ValueError("Choose one action")
+        local_models.report(local_models.hardware(ROOT))
+        return
     if args.dry_run:
-        print("No calls or writes. Choose Vercel (GitHub + Vercel sign-in; installer creates project and stores) or local (automatic Docker Postgres/Redis or existing stores). Free AI connects after setup; existing Gateway or BYOK is optional. Worker setup is optional; skip by default. Free hosted setup never opens paid checkout; existing or Local storage remains an alternative.")
+        print("No calls or writes. Choose Vercel (GitHub + Vercel sign-in; installer creates project and stores) or local (automatic Docker Postgres/Redis or existing stores). Local setup supports curated on-device models without an account, or Free AI connects after setup; existing Gateway or BYOK is optional. Worker setup is optional; skip by default. Free hosted setup never opens paid checkout; existing or Local storage remains an alternative.")
         return
     if not sys.stdin.isatty():
         raise ValueError("Run setup in an interactive terminal; secret prompts must not be redirected")
+    if args.local_models or args.free_models:
+        if args.worker_only or args.stop_local or args.allow_paid_infra: raise ValueError("Choose one local setup action")
+        local("ollama_local" if args.local_models else "openrouter_free")
+        return
     if args.stop_local:
         if args.worker_only: raise ValueError("Choose one action")
         stop_local()

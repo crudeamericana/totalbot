@@ -52,3 +52,6 @@ yarn-error.log*
 
 # Better Memory search SQL, written by `pnpm memory:generate` and appended to a migration
 prisma/bettermemory-migration.sql
+
+# Private, reviewed local model weights
+.zipbot-models/

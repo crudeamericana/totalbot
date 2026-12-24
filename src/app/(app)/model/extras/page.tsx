@@ -63,6 +63,19 @@ export default function Extras() {
       setBusy(false);
     }
   }
+  if (status?.mode === "local")
+    return (
+      <main className="mx-auto max-w-xl space-y-4 p-5">
+        <h1 className="text-2xl font-semibold">Local AI is active</h1>
+        <p>
+          Your prompts stay with the selected model on this computer. Cloud
+          providers are not used in this mode.
+        </p>
+        <Link href="/model/local" className="underline">
+          Local model setup
+        </Link>
+      </main>
+    );
   return (
     <main className="mx-auto max-w-xl space-y-4 p-5">
       <h1 className="text-2xl font-semibold">Want more free fuel?</h1>
