@@ -25,6 +25,7 @@ const defaultValues: SignInFormValues = {
   name: "",
   email: "",
   password: "",
+  setupCode: "",
 };
 
 /** Email and password sign-in, with a switch to create an account; success reloads the page signed in. */
@@ -45,7 +46,7 @@ export function SignInForm() {
             name: values.name,
             email: values.email,
             password: values.password,
-          })
+          }, { headers: { "x-zipbot-signup-code": values.setupCode ?? "" } })
         : await authClient.signIn.email({
             email: values.email,
             password: values.password,
@@ -59,6 +60,7 @@ export function SignInForm() {
 
   const switchMode = () => {
     form.clearErrors();
+    form.setValue("setupCode", "");
     form.setValue("mode", creatingAccount ? "signIn" : "createAccount");
   };
 
@@ -100,6 +102,14 @@ export function SignInForm() {
               <FieldError match>{errors.password.message}</FieldError>
             ) : null}
           </Field>
+          {creatingAccount ? (
+            <Field invalid={errors.setupCode !== undefined}>
+              <FieldLabel>Private setup code</FieldLabel>
+              <Input type="password" autoComplete="off" spellCheck={false} {...form.register("setupCode")} />
+              <p className="text-sm text-muted-foreground">Find this in your ZipBot installer. You'll only need it to create an account.</p>
+              {errors.setupCode?.message ? <FieldError match>{errors.setupCode.message}</FieldError> : null}
+            </Field>
+          ) : null}
           {errors.root?.message ? (
             <Alert tone="critical">{errors.root.message}</Alert>
           ) : null}

@@ -9,6 +9,7 @@ const messages = new Map<string, string>([
     "INVALID_EMAIL_OR_PASSWORD",
     "That email and password don't match. Check them and try again.",
   ],
+  ["SIGNUP_CODE_REQUIRED", "Use the private setup code from your ZipBot installer. Ask the owner of this installation if you need help."],
   ["USER_ALREADY_EXISTS", emailTakenMessage],
   ["USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", emailTakenMessage],
   [

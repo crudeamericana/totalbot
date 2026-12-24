@@ -35,3 +35,21 @@ python -B -m unittest discover -s tools/instabox -v
 ```
 
 Fresh installs default to GPT-5 mini, which is eligible for Vercel AI Gateway free monthly credit as of December 24, 2026. You can choose another model explicitly; check the current model catalog and costs. Existing installs retain their selected model.
+
+### Private first-account setup
+
+On a new install the wizard generates a private setup code, saves it in a
+user-only local file, and displays it in your interactive terminal when setup
+finishes. On the ZipBot sign-in page, choose **Create account** and enter this
+code along with your email and password. Later sign-ins use just your email
+and password. Do not share the code or put it in a URL, email, Git, or logs.
+
+New account registration is closed when the server has no `ZIPBOT_SIGNUP_CODE`.
+This protects your model allowance even when the self-hosted site is public.
+Your existing accounts are unaffected. For an existing installation without a
+code, or if you lost/rotated it, generate a new random 32-byte URL-safe string,
+set the server-only `ZIPBOT_SIGNUP_CODE` in the private local .env or as a
+sensitive Vercel environment variable, and restart/redeploy. Existing sessions
+remain valid. If you previously changed the hosted code manually, the old
+local saved code may no longer match; use your current code. Do not alter
+BETTER_AUTH_SECRET to recover a setup code.

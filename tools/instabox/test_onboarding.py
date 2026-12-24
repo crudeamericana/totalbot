@@ -19,7 +19,7 @@ class Onboarding(unittest.TestCase):
         cloud.assert_not_called()
 
     def test_cloud_creates_via_retained_installer_and_resumes(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard, "need"), patch.object(wizard, "confirm", return_value=True), patch.object(wizard, "ask", return_value="gateway"):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard, "signup_file", side_effect=lambda directory: directory / ".env.signup.fixture"), patch.object(wizard, "need"), patch.object(wizard, "confirm", return_value=True), patch.object(wizard, "ask", return_value="gateway"):
             target = Path(tmp)
             calls = []
             def run(args, **kw):
@@ -37,13 +37,24 @@ class Onboarding(unittest.TestCase):
             self.assertIn("abc123", installs[1])
             self.assertNotIn("--yes", installs[0])
 
+    def test_private_signup_code_is_stable_and_resume_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"ROOT",Path(tmp)):
+            target=Path(tmp)/"target"
+            code,path=wizard.cloud_signup(target,[])
+            self.assertEqual(len(code),43)
+            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+            self.assertEqual(wizard.cloud_signup(target,["env"]),(code,path))
+            path.unlink()
+            self.assertEqual(wizard.cloud_signup(target,["env"]),(None,path))
+            self.assertFalse(path.exists())
+
     def test_declining_cloud_never_runs_commands(self):
         with patch.object(wizard, "need"), patch.object(wizard, "confirm", return_value=False), patch.object(wizard, "run") as run:
             self.assertIsNone(wizard.cloud(Path("/unused")))
         run.assert_not_called()
 
     def test_incomplete_deployment_stops(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard, "need"), patch.object(wizard, "confirm", return_value=True), patch.object(wizard, "run"), patch.object(wizard, "ask", return_value="gateway"):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard, "signup_file", side_effect=lambda directory: directory / ".env.signup.fixture"), patch.object(wizard, "need"), patch.object(wizard, "confirm", return_value=True), patch.object(wizard, "run"), patch.object(wizard, "ask", return_value="gateway"):
             target = Path(tmp)
             state = target / ".botstack/setup.json"
             state.parent.mkdir()
@@ -86,7 +97,7 @@ class Onboarding(unittest.TestCase):
             wizard.worker("instabox","http://localhost:3000")
 
     def test_gateway_byok_is_child_env_only(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"need"), patch.object(wizard,"confirm",return_value=True), patch.object(wizard,"ask",return_value="byok"), patch.object(wizard.getpass,"getpass",return_value="fixture-key"):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"signup_file", side_effect=lambda directory: directory / ".env.signup.fixture"), patch.object(wizard,"need"), patch.object(wizard,"confirm",return_value=True), patch.object(wizard,"ask",return_value="byok"), patch.object(wizard.getpass,"getpass",return_value="fixture-key"):
             target=Path(tmp)
             def run(args, **kw):
                 if "rev-parse" in args: return "abc123"
@@ -106,6 +117,7 @@ class Onboarding(unittest.TestCase):
             path=Path(tmp)/".env"
             original=path.read_text()
             self.assertIn('AI_GATEWAY_API_KEY="fixture-gateway"',original)
+            self.assertRegex(original,r'ZIPBOT_SIGNUP_CODE="[A-Za-z0-9_-]{43}"')
             self.assertEqual(path.stat().st_mode & 0o777,0o600)
             wizard.local_env()
             self.assertEqual(prompt.call_count,4)
@@ -122,7 +134,7 @@ class Onboarding(unittest.TestCase):
             self.assertIn('AI_GATEWAY_API_KEY="fixture-gateway"',contents)
 
     def test_interrupted_keys_step_can_choose_again(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"need"), patch.object(wizard,"confirm",return_value=True), patch.object(wizard,"ask",return_value="gateway") as ask, patch.object(wizard,"run"):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wizard,"signup_file", side_effect=lambda directory: directory / ".env.signup.fixture"), patch.object(wizard,"need"), patch.object(wizard,"confirm",return_value=True), patch.object(wizard,"ask",return_value="gateway") as ask, patch.object(wizard,"run"):
             target=Path(tmp)
             state=target/".botstack/setup.json"
             state.parent.mkdir()

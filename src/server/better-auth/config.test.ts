@@ -8,8 +8,18 @@ const testDatabase = await vi.hoisted(async () => {
 });
 
 vi.mock("~/server/db", () => ({ db: testDatabase.db }));
+const setup = vi.hoisted(() => ({ code: "fixture-code-".padEnd(43, "x") as string | undefined }));
+vi.mock("~/env", async (original) => {
+  const module = await original<typeof import("~/env")>();
+  return { ...module, env: new Proxy(module.env, {
+    get(target, name) {
+      return name === "ZIPBOT_SIGNUP_CODE" ? setup.code : Reflect.get(target, name);
+    }
+  }) };
+});
 
 afterEach(async () => {
+  setup.code = "fixture-code-".padEnd(43, "x");
   await testDatabase.reset();
 });
 
@@ -17,11 +27,11 @@ afterAll(async () => {
   await testDatabase.close();
 });
 
-const postAuth = (path: string, body: Record<string, string>) =>
+const postAuth = (path: string, body: Record<string, string>, code: string | null = setup.code ?? null) =>
   auth.handler(
     new Request(`http://localhost:3000/api/auth/${path}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(code ? {"x-zipbot-signup-code": code} : {}) },
       body: JSON.stringify(body),
     }),
   );
@@ -33,6 +43,21 @@ const ada = {
 };
 
 describe("auth", () => {
+  it("rejects direct signup without the private code or with a wrong code", async () => {
+    for (const code of [null, "wrong".padEnd(43, "x"), "too-short"]) {
+      const response = await postAuth("sign-up/email", ada, code);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({code:"SIGNUP_CODE_REQUIRED"});
+    }
+    expect(await testDatabase.db.user.count()).toBe(0);
+  });
+  it("denies all new registrations without configured code but keeps existing sign-in working", async () => {
+    expect((await postAuth("sign-up/email",ada)).status).toBe(200);
+    setup.code=undefined;
+    expect((await postAuth("sign-up/email",{...ada,email:"other@example.com"},"fixture-code-".padEnd(43,"x"))).status).toBe(403);
+    expect((await postAuth("sign-in/email",{email:ada.email,password:ada.password},null)).status).toBe(200);
+    expect(await testDatabase.db.user.count()).toBe(1);
+  });
   it("signs up with email and password and signs the new user in", async () => {
     const response = await postAuth("sign-up/email", ada);
 

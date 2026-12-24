@@ -11,7 +11,7 @@ import type { RunLog } from "../../output/run-log.ts";
 import { completeStep } from "../../state/setup-state.ts";
 
 /** Generated once and kept after that: a new one would sign every user out, or break the webhook Telegram already points at. */
-const keptSecrets = ["BETTER_AUTH_SECRET", "TELEGRAM_WEBHOOK_SECRET"];
+const keptSecrets = ["BETTER_AUTH_SECRET", "TELEGRAM_WEBHOOK_SECRET", "ZIPBOT_SIGNUP_CODE"];
 
 /** Every variable the deployed app needs, with a fresh BETTER_AUTH_SECRET, plus what each picked channel provisioned. Store URLs come only from `stores.projectEnv`: a Marketplace integration sets its own under the app's names. Keys for pruned modules are absent because `keys` only holds what the chosen modules need. */
 export function buildProjectEnv(input: {
@@ -21,6 +21,10 @@ export function buildProjectEnv(input: {
   channelEnv?: Record<string, string>;
   productionUrl: string;
 }): Record<string, string> {
+  const code = process.env.ZIPBOT_SIGNUP_CODE;
+  if (code && !/^[A-Za-z0-9_-]{32,128}$/.test(code)) {
+    throw new SetupError({step:"env",userMessage:"Invalid private ZipBot setup code",why:"Use a random URL-safe value of 32-128 characters.",fix:"Rerun the ZipBot setup wizard."});
+  }
   return {
     ...input.stores.projectEnv,
     BETTER_AUTH_SECRET: randomBytes(32).toString("base64url"),
@@ -28,6 +32,7 @@ export function buildProjectEnv(input: {
     BOTSTACK_DEFAULT_MODEL: input.answers.defaultModel,
     ...input.keys,
     ...input.channelEnv,
+    ...(code ? { ZIPBOT_SIGNUP_CODE: code } : {}),
   };
 }
 
@@ -90,7 +95,7 @@ export async function setProjectEnv(input: {
       body: {
         key,
         value,
-        type: "encrypted",
+        type: key === "ZIPBOT_SIGNUP_CODE" ? "sensitive" : "encrypted",
         target: ["production", "preview"],
       },
       schema: z.looseObject({}),
