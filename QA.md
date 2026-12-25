@@ -402,3 +402,57 @@ the home, model, and Activity paths returned the branded login screen;
 an unauthenticated session lookup returned null. No production promotion
 or real external provider consent occurred. Actual native owner/chat/
 routine/upgrade coverage is the separate linked Mac proof.
+
+
+## Native reviewed schema-changing migration verification
+The new candidate recognizes only the exact 12→13 native schema transition
+and migrates a hash-verified restored copy, never the original database.
+The private recovery journal, portable checksum/allowlist and four
+directory-rename failure tests pass. Unknown schemas and Docker/custom
+storage remain refused.
+
+Independent real Linux storage proof: pinned official PostgreSQL17.12,
+pgvector0.8.7 and Valkey8.1.13 built from verified archives. Actual Prisma
+applied the old 12 migrations to a disposable native database with
+synthetic owner, assistant, conversation, routine and run records. The
+actual updater restored a private copied database/queue on separate
+loopback ports, compared the original migration ledger and all public
+application table fingerprints, applied migration 0013, retained the
+original storage byte-for-byte, and restarted the migrated database with
+13 migrations, unchanged synthetic chat and run records and empty new
+outbox. No local customer data or paid services were involved. This is
+real native storage proof with synthetic history, not the separate real
+Mac local model conversation proof.
+
+
+The real Linux negative test deliberately returned a mismatching synthetic
+post-migration table fingerprint. Activation was refused before journal or
+rename; the original store's physical manifest was unchanged and its actual
+12-migration database reopened with the exact synthetic conversation. The
+portable swap tests additionally inject failure at each of the four
+renames and check journal recovery restores the original source and store.
+The reproducible actual-storage fixture is
+`packaging/macos/smoke_native_migration_linux.py` (explicit private pinned
+runtime, previous commit fetched, disposable fixture only; optional
+`--inject-mismatch` fault path).
+
+
+[Actual Intel Mac native schema-upgrade verification](https://github.com/crudeamericana/totalbot/actions/runs/51736191521)
+at candidate commit `0c63ad8d4a84d3b0f57556bf22bfcd3835d392a3` passed. The initial workflow stopped at
+a pre-existing synthetic loopback readiness fixture, before any migration;
+the fixture was hardened to wait for the exact readiness request and
+reran successfully. The retry completed the actual new development DMG
+build and mount, used the exact prior cc14b7cf4b780ac9444efd83822359d1f4110211
+source archive/launcher with the same pinned native runtime, downloaded
+and verified the actual Qwen local model, registered a synthetic owner,
+received an exact real local chat reply and verified all 12 prior
+migrations. The actual new Update entry point restored and migrated its
+own private copy, with no original database writes. After restart the
+same signed-in owner, assistant, exact stored reply, model cache inode,
+persistent Valkey key and 13 migrations were verified; the untouched
+original native backup matched its pre-migration physical manifest.
+All private service ports closed. Forty-three portable Mac tests passed
+and one Linux-only test was skipped. This verifies the specific reviewed
+12→13 migration and same database runtime; arbitrary schema changes,
+other storage identities and major database-version upgrades remain
+refused. No external provider account or paid inference was involved.

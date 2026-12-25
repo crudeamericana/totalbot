@@ -99,15 +99,24 @@ class DesktopTest(unittest.TestCase):
             except OSError: self.skipTest("fixture port unavailable")
         program = """
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import time
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        self.send_response(200 if self.path == '/api/auth/get-session' else 404)
+        ready=self.path == '/api/auth/get-session'
+        self.send_response(200 if ready else 404)
         self.send_header('Content-Type','application/json')
         self.end_headers()
         self.wfile.write(b'null')
+        if ready:self.server.ready=True
 server=HTTPServer(('127.0.0.1',3000), Handler)
-server.handle_request()
-import time; time.sleep(0.5)
+server.ready=False
+server.timeout=1
+deadline=time.monotonic()+30
+while not server.ready and time.monotonic()<deadline:
+    server.handle_request()
+if not server.ready:raise SystemExit(1)
+time.sleep(0.5)
+server.server_close()
 """
         self.controller.web([sys.executable,"-c",program],desktop.ROOT,None)
         self.controller.web([sys.executable,"-c",program],desktop.ROOT,None)

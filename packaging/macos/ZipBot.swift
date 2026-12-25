@@ -185,7 +185,7 @@ struct LauncherView: View {
                     Text("Connect your own free provider account after setup. Provider limits and terms apply.").font(.subheadline).foregroundStyle(.secondary)
                     Button("Stop local storage") { controller.start("Stop") }
                     Button("Install compatible update") { controller.start("Update") }
-                    Text("Updates preserve your previous workspace and are refused if the database schema changes.").font(.caption).foregroundStyle(.secondary)
+                    Text("Updates preserve your previous workspace. Reviewed native migrations verify a private copy before switching; unknown changes are refused.").font(.caption).foregroundStyle(.secondary)
                 }
                 Divider()
                 if controller.running && !controller.ready && controller.options.isEmpty {

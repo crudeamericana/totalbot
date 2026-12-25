@@ -36,11 +36,27 @@ if [[ -n "$runtime_arch" && -d "$resources/runtime/$runtime_arch/native" ]]; the
 elif [[ "$(uname -s)" == Darwin && "${1:-}" == "--desktop" ]]; then
   die "This ZipBot package does not contain the native runtime for your Mac. Download the matching build."
 fi
-if [[ ( "$action" == --stop-local || "$action" == --upgrade ) && ! -d "$workspace" ]]; then
+journal="$base/.native-migration-in-progress"
+if [[ -e "$journal" || -L "$journal" ]]; then
+  [[ "$action" == --upgrade && "${1:-}" == "--desktop" ]] || die "A native update was interrupted. Open the newer ZipBot and choose Install compatible update to recover your original data."
+fi
+if [[ ( "$action" == --stop-local || "$action" == --upgrade ) && ! -d "$workspace" && ! -e "$journal" ]]; then
   die "No existing ZipBot installation to stop."
 fi
 mkdir -p "$base"
 chmod 700 "$base"
+# Interrupted directory swaps have a durable record. Recovery's Python
+# session lock prevents racing an active updater; only a successful recovery
+# may remove an empty stale preparation lock left by a hard crash.
+if [[ -e "$journal" || -L "$journal" ]]; then
+  [[ ! -L "$journal" && -f "$journal" ]] || die "Unsafe recovery record; preserve your installation."
+  recovery_stage="$(mktemp -d "$base/.recover.XXXXXXXX")"
+  trap 'rm -rf -- "$recovery_stage"' EXIT
+  tar -xzf "$resources/source.tar.gz" -C "$recovery_stage"
+  python3 -B "$recovery_stage/packaging/macos/upgrade.py" --recover "$base"
+  if [[ -d "$base/.prepare-lock" && ! -L "$base/.prepare-lock" ]]; then rmdir "$base/.prepare-lock" || true; fi
+  exit 0
+fi
 lock="$base/.prepare-lock"
 mkdir "$lock" 2>/dev/null || die "Another setup is preparing this installation; close it first. If interrupted, inspect the lock before removing it."
 stage=""

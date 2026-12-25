@@ -71,8 +71,8 @@ matches its private configuration, and no active session. It preserves the
 previous complete workspace, copies private settings, and swaps source
 directories with rollback on failure. New native model caches live outside
 the versioned workspace in `model-runtime`; older in-workspace caches are
-retained using an APFS clone on macOS. The same Docker volume identity is retained. A schema-changing
-update is refused until a tested database backup/migration path exists.
+retained using an APFS clone on macOS. The same Docker volume identity is retained. An unreviewed schema-changing update is refused; the narrow reviewed
+native migration path is described below.
 The previous workspace is retained and never silently deleted. If there is
 a previous backup but the active workspace is missing after interrupted
 setup, the launcher refuses to create an unrelated new database.
@@ -154,8 +154,9 @@ mismatch fails closed. No unrelated process is killed.
 
 Compatible updates retain the exact native storage identity, external model
 cache and prior workspace. Existing development model caches are retained in
-their original location rather than silently moved. Schema-changing updates remain refused until a reviewed
-backup/restore/migration procedure is proven; the active database is untouched.
+their original location rather than silently moved. The reviewed narrow native
+transition below verifies a restored copy before activation; unreviewed
+schema changes remain refused. The original database remains untouched.
 The existing Vercel schedule/queue transport is retained for hosted installs.
 A local automatic durable scheduler is not asserted by the native-store proof:
 the local verification runs the actual tick/run dispatch seam, Valkey
@@ -203,10 +204,9 @@ They are durable across restart: one scheduled occurrence is persisted
 atomically with the schedule advance, and overdue schedules coalesce.
 If a process may have already started a turn before interruption, ZipBot
 records an interrupted run rather than repeating potentially consequential
-actions. Hosted installs retain the Vercel schedule/queue path. The new
-outbox migration is additive, but the old development package's
-schema-changing update refusal is deliberately retained; no unverified
-database restore path is exposed.
+actions. Hosted installs retain the Vercel schedule/queue path. The outbox migration is additive. The reviewed transition from the prior
+12-migration native package is described below; arbitrary schema changes
+remain refused.
 
 
 The [real native scheduler verification](https://github.com/crudeamericana/totalbot/actions/runs/51732003634)
@@ -214,3 +214,45 @@ also passed the automatic local routine claim and actual model turn
 through the packaged web process, with private PostgreSQL/Valkey, duplicate
 dispatch rejection, local first-reply history preservation on a compatible
 update and supervised shutdown. No routine runs with the app closed.
+
+
+## Reviewed native 12 → 13 schema upgrade
+
+The only schema-changing upgrade admitted by this release is the exact
+previous native schema to the exact reviewed scheduler schema/migration
+0013 (both schema byte digests and new SQL digest pinned; every previous
+migration unchanged). Docker/custom stores, unrelated changes, unclean or
+missing native storage, mismatched migration ledgers, unsafe links and
+insufficient disk space fail closed.
+
+Stop ZipBot and select **Install compatible update**. ZipBot first makes a
+private physical copy of both quiesced stores. It hashes every regular
+file with SHA-256 and verifies the copy and untouched original. It restores
+the copy on separate authenticated loopback ports, verifies all previous
+Prisma checksums, fingerprints all original public application tables,
+applies Prisma's reviewed migration to the copy, and checks the exact
+expected new table and unchanged original data fingerprints. Only a
+cleanly stopped, verified copy is eligible for activation.
+
+The original native store and source are retained privately in
+`previous-native-<version>` and `previous-<version>`. The updated copy
+keeps the same credentials, session, model-cache location and ports. A
+private journal protects all four directory swaps. If an interrupted
+swap leaves the journal, the newer installer refuses normal startup; use
+**Install compatible update** to restore the original. It will not remove
+an active lock or kill an unrelated process. Failed candidates may remain
+as private recovery copies; never delete the original backup until you
+have checked your data. This is a physical backup for the same pinned
+database runtime, not a general PostgreSQL major-version or arbitrary
+schema migration mechanism.
+
+
+[Actual Intel Mac schema-changing history upgrade](https://github.com/crudeamericana/totalbot/actions/runs/51736191521)
+passed from the exact previous packaged source (12 migrations) to the
+current mounted development DMG (13 migrations). A real local Qwen
+conversation, signed-in owner, same assistant, downloaded model cache
+and persistent queue data all survived; the untouched original backup
+matched its byte-for-byte pre-update manifest; supervised shutdown
+closed all private ports. Independent actual Linux native-store success
+and injected mismatch-denial tests also passed. This is the narrow
+reviewed native schema transition, not arbitrary future migrations.
