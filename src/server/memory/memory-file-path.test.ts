@@ -1,6 +1,6 @@
 import { betterMemory } from "@bettermemory/core";
 import { withMemory } from "@bettermemory/core/ai-sdk";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryPreset } from "~/modules/memory-presets";
 import { createMemoryStorage } from "~/server/memory/_utils/create-memory-storage";
 import { memoryFilePath } from "~/server/memory/memory-file-path";
@@ -17,9 +17,16 @@ const setup = async () => {
   const stdout = vi
     .spyOn(process.stdout, "write")
     .mockImplementation(() => true);
-  const storage = await createMemoryStorage(db);
-  stdout.mockRestore();
-  const files = await createMemoryFiles(db);
+  const storage = await createMemoryStorage(db)
+    .catch(async (error) => {
+      await close();
+      throw error;
+    })
+    .finally(() => stdout.mockRestore());
+  const files = await createMemoryFiles(db).catch(async (error) => {
+    await close();
+    throw error;
+  });
   const instructions = async () =>
     (
       await withMemory(
@@ -36,8 +43,24 @@ const setup = async () => {
 };
 
 describe(`memory file paths on the ${memoryPreset.id} preset`, () => {
+  const fixture: { current?: Awaited<ReturnType<typeof setup>> } = {};
+  // PGlite + pgvector + migrations are expensive under concurrent CI load.
+  // Keep the actual assertions at the original timeout and always close the
+  // private fixture, including on assertion failure.
+  beforeEach(async () => {
+    fixture.current = await setup();
+  }, 60_000);
+  afterEach(async () => {
+    await fixture.current?.close();
+    fixture.current = undefined;
+  });
+  const current = () => {
+    if (!fixture.current) throw Error("Memory fixture not initialized");
+    return fixture.current;
+  };
+
   it("writes SOUL.md where the preset reads it", async () => {
-    const { files, instructions, close } = await setup();
+    const { files, instructions } = current();
     const path = memoryFilePath({
       scope: "bot",
       botId,
@@ -47,11 +70,10 @@ describe(`memory file paths on the ${memoryPreset.id} preset`, () => {
     await files.write(path, "# SOUL\nI am Test Pip.");
     expect(path).toBe("users/bot-1/SOUL.md");
     expect(await instructions()).toContain("I am Test Pip.");
-    await close();
   });
 
   it("writes USER.md where the preset reads it", async () => {
-    const { files, instructions, close } = await setup();
+    const { files, instructions } = current();
     const path = memoryFilePath({
       scope: "owner",
       botId,
@@ -61,11 +83,10 @@ describe(`memory file paths on the ${memoryPreset.id} preset`, () => {
     await files.write(path, "Prefer short replies.");
     expect(path).toBe("groups/owner~40example~2ecom/USER.md");
     expect(await instructions()).toContain("Prefer short replies.");
-    await close();
   });
 
   it("lists a scope's files under its folder", async () => {
-    const { files, close } = await setup();
+    const { files } = current();
     await files.write(
       memoryFilePath({ scope: "bot", botId, ownerId, path: "SOUL.md" }),
       "x",
@@ -74,6 +95,5 @@ describe(`memory file paths on the ${memoryPreset.id} preset`, () => {
       memoryFolder({ scope: "bot", botId, ownerId }),
     );
     expect(listed.ok && listed.value).toEqual(["users/bot-1/SOUL.md"]);
-    await close();
   });
 });

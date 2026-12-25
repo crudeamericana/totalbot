@@ -383,3 +383,22 @@ The existing optional Vercel CLI 69.2.0 has 40 upstream advisories (26 high,
 11 moderate, 3 low). A disposable update to the latest official 69.10.0
 had identical counts and churned its lockfile, so it was not adopted.
 The native app's filtered install excludes this optional CLI.
+
+
+Final complete-dependency regression on the application snapshot: 1,639
+passed, 5 skipped (optional live gates), 3 timed out in the in-memory
+Postgres memory-file fixture under concurrent load. A single-worker
+retry reproduced one initialization timeout. The fixture now performs
+its slow isolated database creation in a bounded beforeEach hook and
+always closes in afterEach, leaving the original five-second assertions
+unchanged. All three passed on the corrected fixture and app typecheck
+passed. Thus all 1,642 non-skipped assertions have passed across the
+full run and targeted rerun; this is not a single all-green run.
+
+The isolated hosted preview [09b61665](https://github.com/crudeamericana/totalbot/commit/09b61665257358f4d2292b6410214b5403dd7132)
+was READY with 13 migrations/no pending and successful Next build.
+Protected SSO remains enabled for all deployments. Protected fetches of
+the home, model, and Activity paths returned the branded login screen;
+an unauthenticated session lookup returned null. No production promotion
+or real external provider consent occurred. Actual native owner/chat/
+routine/upgrade coverage is the separate linked Mac proof.
