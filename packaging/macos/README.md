@@ -106,3 +106,12 @@ committed source. This was a development image (not notarized). Twenty-two
 portable tests passed on the Mac runner; the Linux-only build-refusal test
 was skipped. Native UI use, real first reply and upgrade with live chat
 history remain separate gates.
+
+[Follow-up standard Intel Mac run](https://github.com/crudeamericana/totalbot/actions/runs/51692179877)
+passed the latest native build, x64 bundled runtimes, DMG mount, app-only
+dependency install and app typecheck. It downloaded and verified the pinned
+private Ollama runtime, started its actual loopback server, and ran Qwen3 4B
+through ZipBot's actual model adapter: real streamed reply plus synthetic tool
+round trip completed in 73.892 seconds on four Intel CPU cores. No account,
+paid inference or external action. Native managed-Docker first reply and
+upgrade with actual persisted conversation history are still release gates.

@@ -238,3 +238,17 @@ denial were tested. The package retains Python and Docker prerequisites rather
 than silently installing system software. The same-schema upgrade fixture
 keeps the exact private Docker store identity and prior workspace, and rejects
 schema drift; no live database restore proof is claimed.
+
+Follow-up standard Intel Mac runner [51692179877](https://github.com/crudeamericana/totalbot/actions/runs/51692179877)
+also passed the current native universal build, ad hoc signatures, DMG mount,
+x64 bundled Node/pnpm execution, archive staging/reopen, app-only frozen install
+and app typecheck. Twenty-five portable Mac tests passed and the one
+Linux-only test was skipped. It downloaded, verified, and actually started the
+private official Ollama 0.40.25 runtime. The measured runner had 14 GiB RAM,
+9.4 GiB available, and four Intel CPU cores. The reviewed Qwen3 4B model
+completed a real streamed ZipBot adapter reply and synthetic tool round trip
+in 73.892 seconds. No model account, paid inference, external app action,
+customer database or public artifact was involved. This is actual Mac local
+inference, not a complete Mac app/managed Docker first-reply or existing chat
+history upgrade. The normal Mac installation still requires Python and a local
+Docker engine; PostgreSQL/pgvector and Redis are provisioned by the wizard.
