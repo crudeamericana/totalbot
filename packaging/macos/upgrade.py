@@ -10,6 +10,7 @@ import sys
 
 from desktop import session_lock, wizard
 import native_stores
+import native_migration
 
 MARKER = ".zipbot-package-source"
 
@@ -47,12 +48,16 @@ def upgrade(workspace, stage):
             return "Already up to date."
         if not previous.isascii() or len(previous)!=40 or any(c not in "0123456789abcdef" for c in previous):
             raise ValueError("Unrecognized previous version.")
-        if checked_tree(workspace) != checked_tree(stage):
-            raise ValueError("This update changes the database schema. Your history is untouched; a verified database backup and migration are required.")
+        old,new=checked_tree(workspace),checked_tree(stage)
+        schema_changed=old!=new
+        if schema_changed and not native_migration.transition(old,new):
+            raise ValueError("This update changes an unreviewed database schema. Your history is untouched; a verified database backup and migration are required.")
         legacy=(workspace/wizard.local_stack.FILE).is_file()
         native=native_stores.exists(workspace)
         if legacy==native:
             raise ValueError("Custom, missing or conflicting storage identity; update refused.")
+        if schema_changed and not native:
+            raise ValueError("This reviewed migration is supported only for native storage. No original data changed.")
         values=wizard.local_stack.config(workspace) if legacy else native_stores.existing_values(workspace)
         wizard.local_stack.verify_app_env(workspace,values)
         copy_private(workspace/".env",stage/".env")
@@ -71,6 +76,9 @@ def upgrade(workspace, stage):
         backup=base/("previous-"+previous)
         if backup.exists() or backup.is_symlink():
             raise ValueError("Previous backup already exists. Preserve it and review the update before retrying.")
+        if schema_changed:
+            clone=native_migration.migrate_clone(workspace,stage,old,new,values)
+            return native_migration.commit(workspace,stage,clone,previous,current)
         os.rename(workspace,backup)
         try:
             os.rename(stage,workspace)
@@ -83,7 +91,12 @@ def main():
     if len(sys.argv)!=3:
         return 2
     try:
-        message=upgrade(Path(sys.argv[1]),Path(sys.argv[2]))
+        if sys.argv[1]=="--recover":
+            base=Path(sys.argv[2])
+            with session_lock(base/"workspace"):
+                message=native_migration.recover(base)
+        else:
+            message=upgrade(Path(sys.argv[1]),Path(sys.argv[2]))
         print(json.dumps({"kind":"status","text":message}),flush=True)
         return 0
     except (ValueError,OSError,subprocess.SubprocessError) as exc:

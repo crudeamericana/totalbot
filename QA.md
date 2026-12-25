@@ -324,3 +324,81 @@ native build/free-entry proof remains valid. No external provider signup,
 paid inference or actual customer data was used. Public Developer ID
 signing/notarization, fresh-user Gatekeeper/UI proof and authorized live
 free-provider token exchange/inference remain separate release gates.
+
+
+## Automatic local routine verification
+The local node runtime starts its own bounded scheduler only when the
+launcher explicitly selects local mode and both Postgres and Redis are
+loopback addresses. No HTTP scheduler endpoint or background OS daemon is
+added. The transactional PostgreSQL outbox atomically records each claim,
+persists pending dispatches, retries only an explicit busy result, and
+marks ambiguous expired leases interrupted without replay. The existing
+agent run path still applies exact owner approvals and model usage limits.
+Hosted queues do not dispatch in local mode. Local routines pause when the
+app is closed; they are not an always-on service. The additive migration
+preserves the prior schema; old development-package schema-changing updates
+remain refused until verified backup/migration is provided.
+
+Card-free OAuth: official OpenRouter PKCE supports both localhost and HTTPS
+callback URLs and echoes one-time state. The callback is bound to the
+same owner, session and configured origin; exchange responses are now
+bounded while being read (including oversized streamed responses).
+Free requests are constrained to the zero-price route and never fall back
+to a paid model; the actual account consent/exchange is not performed
+by automated tests. The user-controlled acceptance step is Quick Start
+→ Connect free AI in ZipBot, sign in to an existing/free OpenRouter
+account, authorize the new key, return and send a harmless test message.
+No password or API key is shared with a tester.
+
+Public signing: the release-only gate requires the existing signing
+identity and notary profile, bundled runtime, an explicit accepted
+notary response, stapler validation and Gatekeeper disk-image assessment.
+The portable tests mock acceptance and rejection; no live Apple account
+work occurred.
+
+
+[Actual native automatic scheduler test](https://github.com/crudeamericana/totalbot/actions/runs/51732003634)
+passed on a standard Intel macOS runner. It built/mounted the actual
+development DMG, started its pinned PostgreSQL and Valkey, registered a
+synthetic owner, ran real local Qwen inference, and rejected another
+owner's access. The real web process then automatically claimed a due
+routine and persisted a completed local outbox receipt and one successful
+Run; the test waited for that receipt rather than invoking the scheduling
+seam. Actual Valkey locks and duplicate dispatch denial passed (46.82s).
+The same-schema package update retained the exact first reply, signed-in
+owner and assistant; clean shutdown passed. The runtime behavior was
+tested on the branch candidate; the final source additionally shares
+its local-only eligibility policy with Activity and uses the validated
+environment. No paid API, third-party consent, or customer data was used.
+
+Seven focused SQL/policy tests verify enqueue, rollback, safe busy retry,
+ambiguous lease recovery, disabled/deleted routines, old routine/run
+preservation on migration, and hosted/remote-store denial. An additive
+migration is not a verified native schema-changing backup/restore path;
+the package rightly refuses such upgrades. The only Mac upgrade proven
+live is the same-schema compatible update; no automatic local routine
+runs while the app is closed.
+
+The existing optional Vercel CLI 69.2.0 has 40 upstream advisories (26 high,
+11 moderate, 3 low). A disposable update to the latest official 69.10.0
+had identical counts and churned its lockfile, so it was not adopted.
+The native app's filtered install excludes this optional CLI.
+
+
+Final complete-dependency regression on the application snapshot: 1,639
+passed, 5 skipped (optional live gates), 3 timed out in the in-memory
+Postgres memory-file fixture under concurrent load. A single-worker
+retry reproduced one initialization timeout. The fixture now performs
+its slow isolated database creation in a bounded beforeEach hook and
+always closes in afterEach, leaving the original five-second assertions
+unchanged. All three passed on the corrected fixture and app typecheck
+passed. Thus all 1,642 non-skipped assertions have passed across the
+full run and targeted rerun; this is not a single all-green run.
+
+The isolated hosted preview [09b61665](https://github.com/crudeamericana/totalbot/commit/09b61665257358f4d2292b6410214b5403dd7132)
+was READY with 13 migrations/no pending and successful Next build.
+Protected SSO remains enabled for all deployments. Protected fetches of
+the home, model, and Activity paths returned the branded login screen;
+an unauthenticated session lookup returned null. No production promotion
+or real external provider consent occurred. Actual native owner/chat/
+routine/upgrade coverage is the separate linked Mac proof.

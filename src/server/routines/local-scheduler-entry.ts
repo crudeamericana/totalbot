@@ -1,9 +1,11 @@
 import "server-only";
+import { env } from "~/env";
 import { db } from "~/server/db";
 import { redis } from "~/server/clients/redis";
 import { runRoutine } from "~/server/routines/run-routine";
 import { localSchedulerTick } from "~/server/routines/local-scheduler";
 import { log } from "~/server/clients/log";
+import { supportsLocalRoutineScheduler } from "./local-scheduler-policy";
 
 declare global {
   var zipbotLocalSchedulerStarted: boolean | undefined;
@@ -12,19 +14,11 @@ declare global {
 export function startLocalScheduler() {
   // Explicit local launcher mode with local stores only. No hosted/background
   // invocation and no public HTTP scheduler route.
-  if (process.env.ZIPBOT_LOCAL_WEB_ONLY !== "1" || process.env.VERCEL) return;
-  const local = [process.env.DATABASE_URL, process.env.REDIS_URL].every(
-    (value) => {
-      try {
-        return ["127.0.0.1", "localhost", "[::1]"].includes(
-          new URL(value ?? "").hostname,
-        );
-      } catch {
-        return false;
-      }
-    },
-  );
-  if (!local || globalThis.zipbotLocalSchedulerStarted) return;
+  if (
+    !supportsLocalRoutineScheduler(env) ||
+    globalThis.zipbotLocalSchedulerStarted
+  )
+    return;
   globalThis.zipbotLocalSchedulerStarted = true;
   const tick = async () => {
     try {

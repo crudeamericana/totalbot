@@ -1,4 +1,4 @@
-name: Verify native Mac full app
+name: Verify native Mac schema history migration
 on:
   push:
     branches: [macos-native-app-verification]
@@ -12,7 +12,7 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
-      - name: Build self-contained native DMG and prove local app/history
+      - name: Build and verify actual previous native source to current DMG upgrade
         shell: bash
         run: |
           set -euo pipefail
@@ -23,8 +23,10 @@ jobs:
           python3 -B packaging/macos/test_package.py
           python3 -B packaging/macos/test_desktop.py
           python3 -B packaging/macos/test_upgrade.py
+          python3 -B packaging/macos/test_native_migration.py
           python3 -B packaging/macos/test_native_stores.py
           python3 -B packaging/macos/test_ollama_runtime.py
+          python3 -B packaging/macos/test_release_policy.py
           packaging/macos/build.sh "$RUNNER_TEMP/ZipBot-x64-dev.dmg"
           mount_dir="$(mktemp -d)"
           hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$RUNNER_TEMP/ZipBot-x64-dev.dmg"
@@ -35,6 +37,8 @@ jobs:
           export PATH="$runtime/native/python/bin:$runtime/bin:$PATH"
           test "$(node --version)" = v26.15.0
           test "$(pnpm --version)" = 12.29.0
-          python3 -B packaging/macos/smoke_native_stores.py "$runtime/native"
-          python3 -B packaging/macos/smoke_native_app.py "$app"
-          echo "Verified actual packaged native first reply, routine lock/dispatch and retained history. No user credentials or paid providers."
+          git init "$RUNNER_TEMP/previous"
+          git -C "$RUNNER_TEMP/previous" fetch --depth=1 https://github.com/crudeamericana/totalbot.git cc14b7cf4b780ac9444efd83822359d1f4110211
+          git -C "$RUNNER_TEMP/previous" checkout --detach FETCH_HEAD
+          python3 -B packaging/macos/smoke_schema_upgrade.py "$app" "$RUNNER_TEMP/previous"
+          echo "Verified previous exact source, real local conversation, reviewed migration on restored private copy, retained original backup, and post-migration restart."

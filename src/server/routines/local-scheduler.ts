@@ -28,17 +28,23 @@ export async function enqueueLocalRoutines({ db, now }: LocalSchedulerDeps) {
     take: batch,
     select: { id: true, cron: true, timezone: true, nextRunAt: true },
   });
-  let queued = 0;
+  const queued: boolean[] = [];
   for (const r of due) {
     if (!r.nextRunAt) continue;
     const dueAt = r.nextRunAt;
-    let next: Date;
-    try {
-      next = nextOccurrence({ cron: r.cron, timezone: r.timezone, after: at });
-    } catch {
-      log.warn("Local routine schedule is invalid", { routineId: r.id });
-      continue;
-    }
+    const next = (() => {
+      try {
+        return nextOccurrence({
+          cron: r.cron,
+          timezone: r.timezone,
+          after: at,
+        });
+      } catch {
+        log.warn("Local routine schedule is invalid", { routineId: r.id });
+        return null;
+      }
+    })();
+    if (!next) continue;
     const claimed = await db.$transaction(async (tx) => {
       const moved = await tx.routine.updateMany({
         where: {
@@ -56,9 +62,9 @@ export async function enqueueLocalRoutines({ db, now }: LocalSchedulerDeps) {
       });
       return true;
     });
-    if (claimed) queued++;
+    queued.push(claimed);
   }
-  return queued;
+  return queued.filter(Boolean).length;
 }
 
 // A crash after invocation is ambiguous: never repeat a possibly executed

@@ -141,6 +141,31 @@ describe("card-free model access", () => {
     ).rejects.toThrow();
     expect(transport).toHaveBeenCalledTimes(1);
   });
+  it("rejects oversized streamed OAuth responses without storing credentials and consumes the flow once", async () => {
+    const url = await begin();
+    const state = url.searchParams.get("state")!;
+    const cancel = vi.fn();
+    const transport = vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new Uint8Array(16_385));
+            },
+            cancel,
+          }),
+        ),
+    );
+    await expect(
+      finishFree(t.db, "owner", "session-1", state, code, secret, transport),
+    ).rejects.toThrow();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(await readKey(t.db, "owner", secret)).toBeNull();
+    await expect(
+      finishFree(t.db, "owner", "session-1", state, code, secret, transport),
+    ).rejects.toThrow();
+    expect(transport).toHaveBeenCalledOnce();
+  });
   it("expires callbacks, denies stale flows and disconnects without paid fallback", async () => {
     const old = await begin("owner", "session-1", new Date("2020-01-01"));
     const transport = success();
@@ -252,6 +277,10 @@ describe("card-free model access", () => {
       { model: "openai/gpt-5" },
       { model: FREE_MODEL, models: ["paid/model"] },
       { model: FREE_MODEL, plugins: [{}] },
+      { model: FREE_MODEL, tools: [{ type: "web_search" }] },
+      { model: FREE_MODEL, web_search_options: {} },
+      { model: FREE_MODEL, modalities: ["audio"] },
+      { model: FREE_MODEL, service_tier: "priority" },
     ])
       await expect(
         guarded("https://openrouter.ai/api/v1/chat/completions", {

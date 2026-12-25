@@ -9,15 +9,15 @@ import { RoutineRetryError } from "~/server/routines/errors";
 
 const testDb = await createTestDb();
 const { db } = testDb;
-let date: Date;
-const now = () => date;
+const clock = { date: new Date() };
+const now = () => clock.date;
 const run = vi.fn(async () => "ran" as const);
 const deps = { db, now, run };
 const dueAt = new Date("2027-03-01T09:00:00Z");
 
 beforeEach(async () => {
   await testDb.reset();
-  date = new Date("2027-03-01T12:00:00Z");
+  clock.date = new Date("2027-03-01T12:00:00Z");
   run.mockReset();
   run.mockResolvedValue("ran");
   await db.user.create({
@@ -71,6 +71,23 @@ describe("local durable scheduler", () => {
     );
   });
 
+  it("rolls back the schedule advance if the durable outbox insert cannot commit", async () => {
+    await db.localRoutineDispatch.create({
+      data: {
+        routineId: "routine-1",
+        dueAt,
+        claimedAt: now(),
+        availableAt: now(),
+      },
+    });
+    await expect(enqueueLocalRoutines(deps)).rejects.toThrow();
+    expect(
+      (await db.routine.findUniqueOrThrow({ where: { id: "routine-1" } }))
+        .nextRunAt,
+    ).toEqual(dueAt);
+    expect(await db.localRoutineDispatch.count()).toBe(1);
+  });
+
   it("retries only an explicit, safe busy failure after the delay", async () => {
     run.mockRejectedValueOnce(new RoutineRetryError());
     await localSchedulerTick(deps);
@@ -78,7 +95,7 @@ describe("local durable scheduler", () => {
       "pending",
     );
     expect(await drainLocalRoutine(deps)).toBe(false);
-    date = new Date(date.getTime() + 61_000);
+    clock.date = new Date(clock.date.getTime() + 61_000);
     expect(await drainLocalRoutine(deps)).toBe(true);
     expect(run).toHaveBeenCalledTimes(2);
     expect((await db.localRoutineDispatch.findFirstOrThrow()).attempts).toBe(2);
@@ -90,7 +107,7 @@ describe("local durable scheduler", () => {
     expect((await db.localRoutineDispatch.findFirstOrThrow()).state).toBe(
       "running",
     );
-    date = new Date(date.getTime() + 8 * 60_000);
+    clock.date = new Date(clock.date.getTime() + 8 * 60_000);
     await localSchedulerTick(deps);
     expect(run).toHaveBeenCalledTimes(1);
     expect((await db.localRoutineDispatch.findFirstOrThrow()).state).toBe(
@@ -119,3 +136,57 @@ describe("local durable scheduler", () => {
     expect(run).not.toHaveBeenCalled();
   });
 });
+
+it("the additive migration keeps an existing routine and recorded run", async () => {
+  const old = await createTestDb({ stopBefore: "0013_zipbot_local_routines" });
+  try {
+    await old.db.user.create({
+      data: {
+        id: "existing-owner",
+        name: "Existing",
+        email: "existing@example.invalid",
+      },
+    });
+    await old.db.bot.create({
+      data: {
+        id: "existing-bot",
+        ownerId: "existing-owner",
+        name: "Zip",
+        nameKey: "zip",
+        palette: "teal",
+        shape: "ghost",
+        isMain: true,
+      },
+    });
+    const routine = await old.db.routine.create({
+      data: {
+        botId: "existing-bot",
+        name: "Existing",
+        cron: "0 9 * * *",
+        timezone: "UTC",
+        prompt: "Keep",
+        nextRunAt: dueAt,
+      },
+    });
+    const recorded = await old.db.run.create({
+      data: {
+        botId: "existing-bot",
+        source: "routine",
+        sourceId: routine.id,
+        status: "succeeded",
+      },
+    });
+    await old.applyRemainingMigrations();
+    expect(
+      (await old.db.routine.findUniqueOrThrow({ where: { id: routine.id } }))
+        .prompt,
+    ).toBe("Keep");
+    expect(
+      (await old.db.run.findUniqueOrThrow({ where: { id: recorded.id } }))
+        .status,
+    ).toBe("succeeded");
+    expect(await old.db.localRoutineDispatch.count()).toBe(0);
+  } finally {
+    await old.close();
+  }
+}, 60_000);
