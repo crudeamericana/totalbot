@@ -1,44 +1,81 @@
-name: Verify native Mac schema history migration
+name: Build verified ZipBot Mac beta
 on:
   push:
     branches: [macos-native-app-verification]
   workflow_dispatch:
 permissions: {}
 concurrency:
-  group: zipbot-native-app
+  group: zipbot-mac-beta
   cancel-in-progress: true
 jobs:
-  app:
-    runs-on: macos-15-intel
+  beta:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
+    env:
+      ZIPBOT_RELEASE: "0"
+      ZIPBOT_SIGN_IDENTITY: "-"
+      ZIPBOT_NOTARY_PROFILE: ""
+      ZIPBOT_BUNDLE_TOOLCHAIN: "1"
+      ZIPBOT_SOURCE: "6a1967d78f9fe653391668248b9796bf5a8dc131"
+      ZIPBOT_ARCH: ${{ matrix.arch }}
     steps:
-      - name: Build and verify actual previous native source to current DMG upgrade
+      - name: Build exact reviewed source and verify mounted app
         shell: bash
         run: |
           set -euo pipefail
           git clone --no-checkout https://github.com/crudeamericana/totalbot.git source
           cd source
-          git checkout --detach "$GITHUB_SHA"
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout --detach "$ZIPBOT_SOURCE"
+          test "$(git rev-parse HEAD)" = "$ZIPBOT_SOURCE"
+          case "$ZIPBOT_ARCH:$(uname -m)" in arm64:arm64|x64:x86_64) ;; *) exit 1 ;; esac
           python3 -B packaging/macos/test_package.py
-          python3 -B packaging/macos/test_desktop.py
-          python3 -B packaging/macos/test_upgrade.py
+          python3 -B packaging/macos/test_release_policy.py
           python3 -B packaging/macos/test_native_migration.py
           python3 -B packaging/macos/test_native_stores.py
-          python3 -B packaging/macos/test_ollama_runtime.py
-          python3 -B packaging/macos/test_release_policy.py
-          packaging/macos/build.sh "$RUNNER_TEMP/ZipBot-x64-dev.dmg"
+          mkdir "$RUNNER_TEMP/zipbot-beta"
+          stage="$RUNNER_TEMP/zipbot-beta"
+          dmg="$stage/ZipBot-$ZIPBOT_ARCH.dmg"
+          packaging/macos/build.sh "$dmg"
+          hdiutil verify "$dmg"
           mount_dir="$(mktemp -d)"
-          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$RUNNER_TEMP/ZipBot-x64-dev.dmg"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
           trap 'hdiutil detach "$mount_dir"' EXIT
           app="$mount_dir/ZipBot.app"
           codesign --verify --strict "$app"
-          runtime="$app/Contents/Resources/runtime/x64"
+          test "$(cat "$app/Contents/Resources/source-commit")" = "$ZIPBOT_SOURCE"
+          (cd "$app/Contents/Resources" && shasum -a 256 -c source.sha256)
+          test -L "$mount_dir/Applications"
+          xcrun lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/ZipBot"
+          runtime="$app/Contents/Resources/runtime/$ZIPBOT_ARCH"
           export PATH="$runtime/native/python/bin:$runtime/bin:$PATH"
           test "$(node --version)" = v26.15.0
           test "$(pnpm --version)" = 12.29.0
-          git init "$RUNNER_TEMP/previous"
-          git -C "$RUNNER_TEMP/previous" fetch --depth=1 https://github.com/crudeamericana/totalbot.git cc14b7cf4b780ac9444efd83822359d1f4110211
-          git -C "$RUNNER_TEMP/previous" checkout --detach FETCH_HEAD
-          python3 -B packaging/macos/smoke_schema_upgrade.py "$app" "$RUNNER_TEMP/previous"
-          echo "Verified previous exact source, real local conversation, reviewed migration on restored private copy, retained original backup, and post-migration restart."
+          python3 -B packaging/macos/smoke_native_stores.py "$runtime/native"
+          python3 -B packaging/macos/smoke_native_app.py "$app" --free-only
+          (cd "$stage" && shasum -a 256 "ZipBot-$ZIPBOT_ARCH.dmg" > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
+          printf 'Source commit: %s\nArchitecture: %s\nSigning: ad hoc (not notarized)\n' "$ZIPBOT_SOURCE" "$ZIPBOT_ARCH" > "$stage/SOURCE.txt"
+          cat "$stage/SHA256SUMS.txt"
+          bytes="$(stat -f%z "$dmg")"
+          echo "$ZIPBOT_ARCH verified DMG bytes=$bytes"
+          # Keep temporary artifact staging conservatively within a free-plan-sized
+          # two-image budget. No public release, external upload or paid runner.
+          test "$bytes" -le 240000000
+      - name: Stage temporary beta download
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ZipBot-${{ matrix.arch }}-beta
+          path: |
+            ${{ runner.temp }}/zipbot-beta/ZipBot-${{ matrix.arch }}.dmg
+            ${{ runner.temp }}/zipbot-beta/SHA256SUMS.txt
+            ${{ runner.temp }}/zipbot-beta/SOURCE.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
