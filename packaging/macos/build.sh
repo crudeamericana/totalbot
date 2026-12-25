@@ -23,7 +23,7 @@ cp packaging/macos/Info.plist "$app/Contents/Info.plist"
 git archive --format=tar "$version" | gzip -n > "$res/source.tar.gz"
 printf '%s\n' "$version" > "$res/source-commit"
 (cd "$res" && shasum -a 256 source.tar.gz > source.sha256)
-for name in Start Free Stop; do
+for name in Start Free Stop Update; do
   cp packaging/macos/launch.command "$res/$name.command"
   chmod 755 "$res/$name.command"
 done
@@ -33,6 +33,20 @@ for arch in arm64 x86_64; do
 done
 xcrun lipo -create "$tmp/ZipBot-arm64" "$tmp/ZipBot-x86_64" -output "$app/Contents/MacOS/ZipBot"
 identity="${ZIPBOT_SIGN_IDENTITY:--}"
+# The bundled toolchain is fixed to the reviewed lockfile versions.
+if [[ "${ZIPBOT_BUNDLE_TOOLCHAIN:-1}" == 1 ]]; then
+  /bin/bash packaging/macos/toolchain.sh "$res/runtime"
+  for arch in arm64 x64; do
+    for binary in node pnpm; do
+      if [[ "$identity" == "-" ]]; then
+        codesign --force --sign - "$res/runtime/$arch/bin/$binary"
+      else
+        codesign --force --timestamp --options runtime --entitlements packaging/macos/runtime-entitlements.plist --sign "$identity" "$res/runtime/$arch/bin/$binary"
+      fi
+      codesign --verify --strict "$res/runtime/$arch/bin/$binary"
+    done
+  done
+fi
 if [[ "$identity" == "-" ]]; then
   [[ -z "${ZIPBOT_NOTARY_PROFILE:-}" ]] || die "Notarization requires Developer ID signing."
   codesign --force --sign - "$app"

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """ZipBot's first-run wizard. No cloud action in --dry-run mode."""
 import argparse
+import errno
 import getpass
 import hashlib
 import json
@@ -185,8 +186,18 @@ def local_preflight():
         raise ValueError("Use the pinned pnpm 12.29.0 from https://pnpm.io/installation, then rerun setup.")
     # Better Auth and the local-model adapter intentionally use localhost:3000.
     # Next otherwise silently chooses another port if one is already occupied.
+    ensure_web_port()
+
+def ensure_web_port():
+    # Ignore closed TCP sessions, never an active listener. Next still owns
+    # the eventual exclusive bind; the desktop supervisor checks readiness.
+    with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as probe:
+        probe.settimeout(.5)
+        if probe.connect_ex(("127.0.0.1",3000)) != errno.ECONNREFUSED:
+            raise ValueError("Local ZipBot needs port 3000. Stop the existing local app before continuing; no migration attempted.")
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as probe:
         try:
+            probe.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
             probe.bind(("127.0.0.1",3000))
         except OSError as exc:
             raise ValueError("Local ZipBot needs port 3000. Stop the existing local app before continuing; no migration attempted.") from exc

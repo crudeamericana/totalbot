@@ -1,4 +1,5 @@
 import importlib.util
+import errno
 import os
 import socket
 from pathlib import Path
@@ -86,6 +87,7 @@ class LocalStack(unittest.TestCase):
 
     def test_port_conflict_stops_before_resources(self):
         with patch.object(wizard,"need"),patch.object(wizard,"run",side_effect=["v26.15.0","12.29.0"]),patch.object(wizard.socket,"socket") as sock:
+            sock.return_value.__enter__.return_value.connect_ex.return_value=errno.ECONNREFUSED
             sock.return_value.__enter__.return_value.bind.side_effect=OSError("occupied")
             with self.assertRaisesRegex(ValueError,"port 3000"):
                 wizard.local_preflight()

@@ -22,13 +22,13 @@ class MacPackage(unittest.TestCase):
         self.home.mkdir()
         self.resources = self.root / "ZipBot.app" / "Contents" / "Resources"
         self.resources.mkdir(parents=True)
-        for name in ("Start", "Free", "Stop"):
+        for name in ("Start", "Free", "Stop", "Update"):
             shutil.copy2(ROOT / "launch.command", self.resources / (name + ".command"))
         self.version = "a" * 40
         (self.resources / "source-commit").write_text(self.version + "\n")
         self.archive = self.resources / "source.tar.gz"
         with tarfile.open(self.archive, "w:gz") as tar:
-            for name, data in (("setup.py", b"import sys; print(sys.argv[1])"), ("pnpm-lock.yaml", b"fixture")):
+            for name, data in (("setup.py", b"import sys; print(sys.argv[1])"), ("pnpm-lock.yaml", b"fixture"), ("packaging/macos/desktop.py", b"import sys; print(sys.argv[1])")):
                 item = tarfile.TarInfo(name)
                 item.size = len(data)
                 tar.addfile(item, io.BytesIO(data))
@@ -62,6 +62,14 @@ class MacPackage(unittest.TestCase):
             result = self.run_launcher(name, prepare=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.splitlines()[-1], argument)
+
+    def test_native_shell_dispatches_fixed_python_modes(self):
+        for name, mode in (("Start","local"),("Free","free"),("Stop","stop")):
+            result = subprocess.run(
+                ["/bin/bash",str(self.resources/(name+".command")),"--desktop"],
+                env={**os.environ,"HOME":str(self.home)},capture_output=True,text=True,timeout=10)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout.strip(),mode)
 
     def test_new_version_and_unrecognized_workspace_fail_closed(self):
         self.assertEqual(self.run_launcher().returncode, 0)
