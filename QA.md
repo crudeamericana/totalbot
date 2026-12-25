@@ -326,7 +326,19 @@ signing/notarization, fresh-user Gatekeeper/UI proof and authorized live
 free-provider token exchange/inference remain separate release gates.
 
 
-## OAuth and public release hardening
+## Automatic local routine verification
+The local node runtime starts its own bounded scheduler only when the
+launcher explicitly selects local mode and both Postgres and Redis are
+loopback addresses. No HTTP scheduler endpoint or background OS daemon is
+added. The transactional PostgreSQL outbox atomically records each claim,
+persists pending dispatches, retries only an explicit busy result, and
+marks ambiguous expired leases interrupted without replay. The existing
+agent run path still applies exact owner approvals and model usage limits.
+Hosted queues do not dispatch in local mode. Local routines pause when the
+app is closed; they are not an always-on service. The additive migration
+preserves the prior schema; old development-package schema-changing updates
+remain refused until verified backup/migration is provided.
+
 Card-free OAuth: official OpenRouter PKCE supports both localhost and HTTPS
 callback URLs and echoes one-time state. The callback is bound to the
 same owner, session and configured origin; exchange responses are now
@@ -344,4 +356,30 @@ notary response, stapler validation and Gatekeeper disk-image assessment.
 The portable tests mock acceptance and rejection; no live Apple account
 work occurred.
 
-The existing optional Vercel CLI 69.2.0 has 40 upstream advisories (26 high, 11 moderate, 3 low). A disposable upgrade to official 69.10.0 had identical counts and introduced lockfile churn, so no unhelpful version bump was published. The native app's filtered install excludes this CLI; the optional hosted installer remains separately scoped.
+
+[Actual native automatic scheduler test](https://github.com/crudeamericana/totalbot/actions/runs/51732003634)
+passed on a standard Intel macOS runner. It built/mounted the actual
+development DMG, started its pinned PostgreSQL and Valkey, registered a
+synthetic owner, ran real local Qwen inference, and rejected another
+owner's access. The real web process then automatically claimed a due
+routine and persisted a completed local outbox receipt and one successful
+Run; the test waited for that receipt rather than invoking the scheduling
+seam. Actual Valkey locks and duplicate dispatch denial passed (46.82s).
+The same-schema package update retained the exact first reply, signed-in
+owner and assistant; clean shutdown passed. The runtime behavior was
+tested on the branch candidate; the final source additionally shares
+its local-only eligibility policy with Activity and uses the validated
+environment. No paid API, third-party consent, or customer data was used.
+
+Seven focused SQL/policy tests verify enqueue, rollback, safe busy retry,
+ambiguous lease recovery, disabled/deleted routines, old routine/run
+preservation on migration, and hosted/remote-store denial. An additive
+migration is not a verified native schema-changing backup/restore path;
+the package rightly refuses such upgrades. The only Mac upgrade proven
+live is the same-schema compatible update; no automatic local routine
+runs while the app is closed.
+
+The existing optional Vercel CLI 69.2.0 has 40 upstream advisories (26 high,
+11 moderate, 3 low). A disposable update to the latest official 69.10.0
+had identical counts and churned its lockfile, so it was not adopted.
+The native app's filtered install excludes this optional CLI.

@@ -198,3 +198,19 @@ standard development build. The release gate tests use synthetic responses;
 actual trusted signing requires the owner's existing Developer ID and
 authorized notary profile.
 
+Local routines run automatically only while the local ZipBot app is open.
+They are durable across restart: one scheduled occurrence is persisted
+atomically with the schedule advance, and overdue schedules coalesce.
+If a process may have already started a turn before interruption, ZipBot
+records an interrupted run rather than repeating potentially consequential
+actions. Hosted installs retain the Vercel schedule/queue path. The new
+outbox migration is additive, but the old development package's
+schema-changing update refusal is deliberately retained; no unverified
+database restore path is exposed.
+
+
+The [real native scheduler verification](https://github.com/crudeamericana/totalbot/actions/runs/51732003634)
+also passed the automatic local routine claim and actual model turn
+through the packaged web process, with private PostgreSQL/Valkey, duplicate
+dispatch rejection, local first-reply history preservation on a compatible
+update and supervised shutdown. No routine runs with the app closed.

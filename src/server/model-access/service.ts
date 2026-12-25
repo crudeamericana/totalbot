@@ -132,17 +132,16 @@ async function readAuthorizationResponse(response: Response) {
   if (!response.body) throw Error("Connect again");
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
-  let size = 0;
-  let text = "";
+  const received = { size: 0, text: "" };
   try {
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
-      size += chunk.value.byteLength;
-      if (size > limit) throw Error("Connect again");
-      text += decoder.decode(chunk.value, { stream: true });
+      received.size += chunk.value.byteLength;
+      if (received.size > limit) throw Error("Connect again");
+      received.text += decoder.decode(chunk.value, { stream: true });
     }
-    return text + decoder.decode();
+    return received.text + decoder.decode();
   } finally {
     await reader.cancel().catch(() => undefined);
     reader.releaseLock();
