@@ -158,8 +158,29 @@ model Routine {
   outputChannels ChannelId[] @default([])
   createdAt      DateTime    @default(now())
 
+  localDispatches LocalRoutineDispatch[]
+
   @@index([botId])
   @@index([enabled, nextRunAt])
+}
+
+// Local-only transactional outbox. Hosted routines retain Vercel Queues.
+model LocalRoutineDispatch {
+  id          String    @id @default(cuid())
+  routineId   String
+  routine     Routine   @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  dueAt       DateTime
+  claimedAt   DateTime
+  state       String    @default("pending")
+  availableAt DateTime
+  leaseUntil  DateTime?
+  attempts    Int       @default(0)
+  finishedAt  DateTime?
+
+  @@unique([routineId, dueAt])
+  @@index([state, availableAt])
+  @@index([state, leaseUntil])
+  @@index([finishedAt])
 }
 
 model TriggerSubscription {

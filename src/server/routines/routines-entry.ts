@@ -7,7 +7,11 @@ import { runRoutine } from "~/server/routines/run-routine";
 import { tickRoutines } from "~/server/routines/tick-routines";
 
 export const tickDueRoutines = () =>
-  tickRoutines({ db, sendRoutineFired, now: new Date() });
+  process.env.ZIPBOT_LOCAL_WEB_ONLY === "1"
+    ? Promise.resolve({ queued: 0 })
+    : tickRoutines({ db, sendRoutineFired, now: new Date() });
 
 export const runFiredRoutine = (message: RoutineFiredMessage) =>
-  runRoutine(message, { db, store: redis, now: new Date() });
+  process.env.ZIPBOT_LOCAL_WEB_ONLY === "1"
+    ? Promise.resolve("skipped" as const)
+    : runRoutine(message, { db, store: redis, now: new Date() });
