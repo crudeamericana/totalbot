@@ -19,6 +19,16 @@ version="$(cat "$resources/source-commit")"
 [[ "$version" =~ ^[a-f0-9]{40}$ ]] || die "Invalid bundled source version."
 (cd "$resources" && shasum -a 256 -c source.sha256 >/dev/null) || die "Bundled source verification failed."
 [[ ! -L "$base" && ! -L "$workspace" ]] || die "Refusing a symbolic-link data location."
+runtime_arch="$(uname -m)"
+case "$runtime_arch" in arm64) runtime_arch=arm64 ;; x86_64) runtime_arch=x64 ;; *) runtime_arch="" ;; esac
+unset ZIPBOT_NATIVE_RUNTIME PYTHONHOME PYTHONPATH
+export PYTHONNOUSERSITE=1
+if [[ -n "$runtime_arch" && -d "$resources/runtime/$runtime_arch/native" ]]; then
+  export ZIPBOT_NATIVE_RUNTIME="$resources/runtime/$runtime_arch/native"
+  export PATH="$ZIPBOT_NATIVE_RUNTIME/python/bin:$resources/runtime/$runtime_arch/bin:$PATH"
+elif [[ "$(uname -s)" == Darwin && "${1:-}" == "--desktop" ]]; then
+  die "This ZipBot package does not contain the native runtime for your Mac. Download the matching build."
+fi
 if [[ ( "$action" == --stop-local || "$action" == --upgrade ) && ! -d "$workspace" ]]; then
   die "No existing ZipBot installation to stop."
 fi
@@ -42,7 +52,7 @@ if [[ -e "$workspace" ]]; then
     tar -xzf "$resources/source.tar.gz" -C "$stage"
     [[ -f "$stage/packaging/macos/upgrade.py" ]] || die "Incomplete update package."
     printf '%s\n' "$version" > "$stage/$marker"
-    export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:$PATH"
+    if [[ -z "${ZIPBOT_NATIVE_RUNTIME:-}" ]]; then export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:$PATH"; fi
     command -v python3 >/dev/null || die "Install Python 3 then retry."
     python3 -B "$stage/packaging/macos/upgrade.py" "$workspace" "$stage"
     exit 0
@@ -65,12 +75,11 @@ fi
 cleanup
 trap - EXIT INT TERM
 [[ "${1:-}" != "--prepare-only" ]] || { printf '%s\n' "ZipBot workspace prepared."; exit 0; }
-export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/Applications/Docker.app/Contents/Resources/bin:/Applications/Ollama.app/Contents/Resources:$PATH"
-runtime_arch="$(uname -m)"
-case "$runtime_arch" in arm64) runtime_arch=arm64 ;; x86_64) runtime_arch=x64 ;; *) runtime_arch="" ;; esac
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/Applications/Docker.app/Contents/Resources/bin:/Applications/Ollama.app/Contents/Resources"
 if [[ -n "$runtime_arch" && -d "$resources/runtime/$runtime_arch/bin" ]]; then
   export PATH="$resources/runtime/$runtime_arch/bin:$PATH"
 fi
+if [[ -n "${ZIPBOT_NATIVE_RUNTIME:-}" ]]; then export PATH="$ZIPBOT_NATIVE_RUNTIME/python/bin:$PATH"; fi
 command -v python3 >/dev/null || die "Install Python 3 from https://www.python.org/downloads/macos/ and reopen ZipBot."
 if [[ "${1:-}" == "--desktop" ]]; then
   case "$action" in

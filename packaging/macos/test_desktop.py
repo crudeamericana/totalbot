@@ -53,12 +53,25 @@ class DesktopTest(unittest.TestCase):
 
     def test_dispatch_reuses_existing_wizard_no_remote_custom_database(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(desktop,"ROOT",Path(tmp)), patch.object(desktop.wizard,"local") as local, patch.object(desktop.wizard,"local_preflight"), patch.object(desktop.wizard,"need"), patch.object(desktop.wizard.local_stack,"check_docker"), patch.object(self.controller,"run"), patch.object(desktop.wizard.local_models,"hardware"), patch.object(desktop.wizard.local_models,"recommendation",return_value=1), patch.object(desktop.ollama_runtime,"ensure",return_value=Path("/fixture/ollama")), patch.dict(desktop.os.environ,{},clear=False):
+            (Path(tmp)/desktop.wizard.local_stack.FILE).write_text("fixture")
             self.controller.execute("local")
             local.assert_called_once_with("ollama_local")
+            (Path(tmp)/desktop.wizard.local_stack.FILE).unlink()
             (Path(tmp)/".env").write_text("fixture")
             with self.assertRaises(ValueError):
                 self.controller.execute("free")
             self.assertEqual(local.call_count,1)
+
+    def test_native_default_never_checks_docker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace=Path(tmp)/"workspace";workspace.mkdir()
+            values={"fixture":"value"}
+            urls=("postgres://fixture@127.0.0.1/db","redis://127.0.0.1:1")
+            with patch.object(desktop,"ROOT",workspace), patch.object(desktop.wizard,"local_preflight"), patch.object(desktop.wizard,"need") as need, patch.object(desktop.native_stores,"packaged_runtime",return_value=Path("/fixture/runtime")), patch.object(desktop.native_stores,"prepare",return_value=(workspace.parent/"native-store",values)), patch.object(desktop.wizard.local_stack,"urls",return_value=urls), patch.object(desktop.native_stores,"running"), patch.object(desktop.wizard,"local_env") as env, patch.object(desktop.wizard,"local_runtime_env",return_value={"ZIPBOT_MODEL_MODE":"openrouter_free"}), patch.object(desktop.wizard,"start_local_web") as web:
+                self.controller.execute("free")
+                need.assert_not_called()
+                env.assert_called_once_with(urls,"openrouter_free")
+                web.assert_called_once()
 
     def test_session_lock_excludes_second_native_start(self):
         with tempfile.TemporaryDirectory() as tmp:

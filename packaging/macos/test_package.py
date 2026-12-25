@@ -2,6 +2,7 @@
 import hashlib
 import io
 import os
+import sys
 from pathlib import Path
 import plistlib
 import shutil
@@ -22,6 +23,12 @@ class MacPackage(unittest.TestCase):
         self.home.mkdir()
         self.resources = self.root / "ZipBot.app" / "Contents" / "Resources"
         self.resources.mkdir(parents=True)
+        arch="arm64" if os.uname().machine=="arm64" else "x64"
+        python=self.resources/"runtime"/arch/"native"/"python"/"bin"
+        python.mkdir(parents=True)
+        # Fixture shim executes the test interpreter, not a production runtime.
+        (python/"python3").write_text("#!/bin/bash\nexec "+__import__("shlex").quote(sys.executable)+' "$@"\n')
+        (python/"python3").chmod(0o755)
         for name in ("Start", "Free", "Stop", "Update"):
             shutil.copy2(ROOT / "launch.command", self.resources / (name + ".command"))
         self.version = "a" * 40

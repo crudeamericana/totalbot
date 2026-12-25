@@ -10,9 +10,9 @@ concurrency:
 jobs:
   runtime:
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
-      - name: Build native runtime and verify real store lifecycle
+      - name: Build Apple Silicon native package and verify free entry
         shell: bash
         run: |
           set -euo pipefail
@@ -20,7 +20,20 @@ jobs:
           cd source
           git checkout --detach "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          packaging/macos/native-toolchain.sh "$RUNNER_TEMP/native-runtime"
-          "$RUNNER_TEMP/native-runtime/python/bin/python3" -c 'import ssl, sqlite3; print(ssl.OPENSSL_VERSION)'
-          "$RUNNER_TEMP/native-runtime/python/bin/python3" -B packaging/macos/test_native_stores.py
-          "$RUNNER_TEMP/native-runtime/python/bin/python3" -B packaging/macos/smoke_native_stores.py "$RUNNER_TEMP/native-runtime"
+          python3 -B packaging/macos/test_package.py
+          python3 -B packaging/macos/test_desktop.py
+          python3 -B packaging/macos/test_upgrade.py
+          python3 -B packaging/macos/test_native_stores.py
+          packaging/macos/build.sh "$RUNNER_TEMP/ZipBot-arm64-dev.dmg"
+          mount_dir="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$RUNNER_TEMP/ZipBot-arm64-dev.dmg"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          app="$mount_dir/ZipBot.app"
+          codesign --verify --strict "$app"
+          runtime="$app/Contents/Resources/runtime/arm64"
+          export PATH="$runtime/native/python/bin:$runtime/bin:$PATH"
+          test "$(node --version)" = v26.15.0
+          test "$(pnpm --version)" = 12.29.0
+          python3 -B packaging/macos/smoke_native_stores.py "$runtime/native"
+          python3 -B packaging/macos/smoke_native_app.py "$app" --free-only
+          echo "Verified Apple Silicon native app and official free connection entry; no provider account or artifacts."

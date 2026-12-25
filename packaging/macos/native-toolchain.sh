@@ -20,6 +20,11 @@ esac
 fetch "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-$pyarch-apple-darwin-install_only_stripped.tar.gz" "$tmp/python.tgz" "$pysha"
 tar -xzf "$tmp/python.tgz" -C "$dest"
 test -x "$dest/python/bin/python3"
+fetch https://codeload.github.com/astral-sh/python-build-standalone/tar.gz/refs/tags/20261215 "$tmp/python-source.tgz" 05b0f102c23732e11ebeab2a65e5e16c378cd786eaf59c4337772ec15f023fb0
+tar -xzf "$tmp/python-source.tgz" -C "$tmp"
+mkdir "$dest/python/BUILD-LICENSES"
+cp "$tmp/python-build-standalone-20261215"/LICENSE* "$dest/python/BUILD-LICENSES/"
+printf '%s\n' 'Build source: https://github.com/astral-sh/python-build-standalone/tree/20261215' > "$dest/python/BUILD-LICENSES/SOURCE.txt"
 fetch https://ftp.postgresql.org/pub/source/v17.12/postgresql-17.12.tar.bz2 "$tmp/pg.tar.bz2" 9cf136a703d8ee2f83465c43be4e9e8e7930c82b0bfba13be7e2537be769ac55
 fetch https://codeload.github.com/pgvector/pgvector/tar.gz/refs/tags/v0.8.7 "$tmp/vector.tgz" cac0b10c360f05b2d521200105ba3697e773d4cd3731f5a915a7e37ebe0bea85
 fetch https://github.com/valkey-io/valkey/archive/refs/tags/8.1.13.tar.gz "$tmp/valkey.tgz" a7209703940c745f2b687c41d6f0b902e07037da2ba32093e9c5f29fa1fb9ccc
@@ -38,6 +43,9 @@ cp "$tmp/postgresql-17.12/COPYRIGHT" "$prefix/POSTGRESQL-LICENSE"
 cp "$tmp/pgvector-0.8.7/LICENSE" "$prefix/PGVECTOR-LICENSE"
 # Rebase install names while the original prefix is known, then relocate.
 python3 "$(dirname "$0")/relocate-native.py" "$prefix"
+# Headers and static build archives are not used by the installed runtime.
+rm -rf "$prefix/include"
+find "$prefix/lib" -type f -name '*.a' -delete
 mv "$prefix" "$dest/postgres"
 (cd "$tmp/valkey-8.1.13" && make -s -j"$jobs" MALLOC=libc BUILD_TLS=no)
 mkdir "$dest/valkey"
