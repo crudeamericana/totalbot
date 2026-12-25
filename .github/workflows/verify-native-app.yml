@@ -53,7 +53,7 @@ jobs:
           test "$(cat "$app/Contents/Resources/source-commit")" = "$ZIPBOT_SOURCE"
           (cd "$app/Contents/Resources" && shasum -a 256 -c source.sha256)
           test -L "$mount_dir/Applications"
-          xcrun lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/ZipBot"
+          xcrun lipo "$app/Contents/MacOS/ZipBot" -verify_arch arm64 x86_64
           runtime="$app/Contents/Resources/runtime/$ZIPBOT_ARCH"
           export PATH="$runtime/native/python/bin:$runtime/bin:$PATH"
           test "$(node --version)" = v26.15.0
