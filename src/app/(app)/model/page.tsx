@@ -155,8 +155,9 @@ export default function ModelAccess() {
           </button>
         )}
         <p className="text-sm">
-          Your requests go to OpenRouter and eligible model providers. No paid
-          model fallback.
+          OpenRouter creates a key for your account that you can revoke there.
+          ZipBot requests only zero-price models in this mode and never falls
+          back to paid models.
         </p>
       </section>
       <section className={card}>

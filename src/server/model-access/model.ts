@@ -43,7 +43,15 @@ export function freeTransport(
       body.models ||
       body.plugins ||
       body.transforms ||
-      body.route
+      body.web_search_options ||
+      body.route ||
+      body.service_tier ||
+      (body.modalities &&
+        (!Array.isArray(body.modalities) ||
+          body.modalities.some((m: unknown) => m !== "text"))) ||
+      (body.tools &&
+        (!Array.isArray(body.tools) ||
+          body.tools.some((t: { type?: string }) => t?.type !== "function")))
     )
       throw Error("Only the free router is allowed");
     const key = await admitFreeProvider(db, ownerId, secret, "openrouter");

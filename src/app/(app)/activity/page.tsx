@@ -1,3 +1,4 @@
+import { env } from "~/env";
 import Link from "next/link";
 import { RoutineToggle } from "./routine-toggle";
 import { redirect } from "next/navigation";
@@ -6,6 +7,7 @@ import { Button } from "~/design-system/components/button";
 import { getSession } from "~/server/better-auth/server";
 import { db } from "~/server/db";
 import { activityOverview } from "~/server/activity/overview";
+import { supportsLocalRoutineScheduler } from "~/server/routines/local-scheduler-policy";
 const date = (value: Date, timezone = "UTC") => {
   try {
     return (
@@ -59,6 +61,13 @@ export default async function ActivityPage() {
         </section>
         <section className="space-y-3 rounded-xl border border-line p-4">
           <h2 className="font-semibold">Routines</h2>
+          {env.ZIPBOT_LOCAL_WEB_ONLY === "1" && (
+            <p className="text-sm text-ink-secondary">
+              {supportsLocalRoutineScheduler(env)
+                ? "Routines run while ZipBot is open. Reopen ZipBot to catch up on an overdue schedule."
+                : "Automatic local routines require local storage. Open ZipBot with its private local stores to enable them."}
+            </p>
+          )}
           {data.routines.length === 0 ? (
             <p>
               Nothing scheduled yet. In chat, try “Every Monday at 9am, remind
