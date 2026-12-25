@@ -121,6 +121,33 @@ export async function startFree(
   });
   return url.href;
 }
+// Bound the provider response while reading, not after allocating its body.
+async function readAuthorizationResponse(response: Response) {
+  const limit = 16_384;
+  const length = response.headers.get("content-length");
+  if (length && (!/^\d+$/.test(length) || Number(length) > limit)) {
+    await response.body?.cancel().catch(() => undefined);
+    throw Error("Connect again");
+  }
+  if (!response.body) throw Error("Connect again");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let text = "";
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      size += chunk.value.byteLength;
+      if (size > limit) throw Error("Connect again");
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
 export async function finishFree(
   db: PrismaClient,
   ownerId: string,
@@ -170,9 +197,11 @@ export async function finishFree(
     }),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw Error("Connect again");
-  const text = await response.text();
-  if (text.length > 16384) throw Error("Connect again");
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    throw Error("Connect again");
+  }
+  const text = await readAuthorizationResponse(response);
   const { key } = keySchema.parse(JSON.parse(text));
   const updated = await db.zipbotModelAccess.updateMany({
     where: { ownerId, version: pending.version },

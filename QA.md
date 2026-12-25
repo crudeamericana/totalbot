@@ -324,3 +324,24 @@ native build/free-entry proof remains valid. No external provider signup,
 paid inference or actual customer data was used. Public Developer ID
 signing/notarization, fresh-user Gatekeeper/UI proof and authorized live
 free-provider token exchange/inference remain separate release gates.
+
+
+## OAuth and public release hardening
+Card-free OAuth: official OpenRouter PKCE supports both localhost and HTTPS
+callback URLs and echoes one-time state. The callback is bound to the
+same owner, session and configured origin; exchange responses are now
+bounded while being read (including oversized streamed responses).
+Free requests are constrained to the zero-price route and never fall back
+to a paid model; the actual account consent/exchange is not performed
+by automated tests. The user-controlled acceptance step is Quick Start
+→ Connect free AI in ZipBot, sign in to an existing/free OpenRouter
+account, authorize the new key, return and send a harmless test message.
+No password or API key is shared with a tester.
+
+Public signing: the release-only gate requires the existing signing
+identity and notary profile, bundled runtime, an explicit accepted
+notary response, stapler validation and Gatekeeper disk-image assessment.
+The portable tests mock acceptance and rejection; no live Apple account
+work occurred.
+
+The existing optional Vercel CLI 69.2.0 has 40 upstream advisories (26 high, 11 moderate, 3 low). A disposable upgrade to official 69.10.0 had identical counts and introduced lockfile churn, so no unhelpful version bump was published. The native app's filtered install excludes this CLI; the optional hosted installer remains separately scoped.

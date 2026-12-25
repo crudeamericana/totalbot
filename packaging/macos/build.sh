@@ -10,6 +10,7 @@ cd "$root"
 out="$1"
 [[ "$out" == /* && "$out" == *.dmg && ! -e "$out" && ! -L "$out" ]] || die "Choose a new absolute .dmg filename."
 [[ -d "$(dirname "$out")" ]] || die "Create the requested output directory first."
+python3 -B packaging/macos/release_policy.py settings
 version="$(git rev-parse HEAD)"
 # Only normal tracked files enter the archive; refuse symlinks/submodules and private env files.
 if git ls-tree -r "$version" | grep -E '^(120000|160000) ' >/dev/null; then die "Review non-regular source entries first."; fi
@@ -66,6 +67,7 @@ else
   codesign --force --options runtime --timestamp --sign "$identity" "$app"
 fi
 codesign --verify --strict "$app"
+if [[ "$identity" != "-" ]]; then codesign --verify --deep --strict "$app"; fi
 ln -s /Applications "$tmp/stage/Applications"
 candidate="$tmp/ZipBot.dmg"
 hdiutil create -volname ZipBot -srcfolder "$tmp/stage" -format UDZO "$candidate"
@@ -74,9 +76,14 @@ if [[ "$identity" != "-" ]]; then
   codesign --verify --strict "$candidate"
 fi
 if [[ -n "${ZIPBOT_NOTARY_PROFILE:-}" ]]; then
-  xcrun notarytool submit "$candidate" --keychain-profile "$ZIPBOT_NOTARY_PROFILE" --wait
+  # Do not promote an invalid or incomplete submission. Keep the raw result
+  # inside the private build directory, never print credential/profile material.
+  xcrun notarytool submit "$candidate" --keychain-profile "$ZIPBOT_NOTARY_PROFILE" --wait --output-format json > "$tmp/notary-result.json"
+  python3 -B packaging/macos/release_policy.py notary "$tmp/notary-result.json"
   xcrun stapler staple "$candidate"
   xcrun stapler validate "$candidate"
+  codesign --verify --strict "$candidate"
+  /usr/sbin/spctl --assess --type open --context context:primary-signature "$candidate"
 else
   echo "Not notarized; this is a development artifact, not for public distribution."
 fi
