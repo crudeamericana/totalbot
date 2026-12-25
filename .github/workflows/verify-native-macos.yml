@@ -12,7 +12,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     steps:
-      - name: Build native runtime from pinned official sources
+      - name: Build native runtime and verify real store lifecycle
         shell: bash
         run: |
           set -euo pipefail
@@ -22,5 +22,5 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           packaging/macos/native-toolchain.sh "$RUNNER_TEMP/native-runtime"
           "$RUNNER_TEMP/native-runtime/python/bin/python3" -c 'import ssl, sqlite3; print(ssl.OPENSSL_VERSION)'
-          "$RUNNER_TEMP/native-runtime/postgres/bin/postgres" --version
-          "$RUNNER_TEMP/native-runtime/valkey/valkey-server" --version
+          "$RUNNER_TEMP/native-runtime/python/bin/python3" -B packaging/macos/test_native_stores.py
+          "$RUNNER_TEMP/native-runtime/python/bin/python3" -B packaging/macos/smoke_native_stores.py "$RUNNER_TEMP/native-runtime"
