@@ -14,6 +14,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import setup as wizard
+import ollama_runtime
 
 class Cancelled(Exception):
     pass
@@ -96,7 +97,7 @@ class Desktop:
             return self.web(args, cwd, clean)
         if not capture:
             stage = "Preparing local storage" if args[0] == "docker" else "Preparing ZipBot"
-            if args[:2] == ["pnpm","install"]: stage = "Installing verified locked dependencies"
+            if args[0] == "pnpm" and "install" in args: stage = "Installing verified locked dependencies"
             if "migrate" in args: stage = "Updating the private local database"
             self.emit("status", text=stage)
         proc = subprocess.Popen(args, cwd=cwd, env=env, text=True, start_new_session=True,
@@ -165,6 +166,21 @@ class Desktop:
         elif action in ("local","free"):
             if (ROOT/".env").exists() and not (ROOT/wizard.local_stack.FILE).is_file():
                 raise ValueError("Existing custom storage was detected. Use the advanced installer rather than changing it.")
+            if action == "local":
+                # Run basic local checks before downloading anything.
+                wizard.local_preflight()
+                wizard.need("docker","https://docs.docker.com/get-docker/")
+                wizard.local_stack.check_docker(self.run,ROOT)
+                try:
+                    self.run(["docker","info","--format","{{.ServerVersion}}"],capture=True,env=wizard.local_stack.child_env())
+                except (OSError,subprocess.SubprocessError):
+                    raise ValueError("Open Docker Desktop and wait until its local engine is running, then retry.")
+                if not (ROOT/wizard.local_models.CACHE).exists():
+                    hw=wizard.local_models.hardware(ROOT)
+                    if wizard.local_models.recommendation(wizard.local_models.catalog(),hw) is None:
+                        raise ValueError("No reviewed local model fits the measured memory and storage. Free resources or choose free cloud AI instead; no model was downloaded.")
+                binary=ollama_runtime.ensure(ROOT,self.confirm,self.emit)
+                os.environ["PATH"]=str(binary.parent)+os.pathsep+os.environ.get("PATH","")
             wizard.local("ollama_local" if action == "local" else "openrouter_free")
         else:
             raise ValueError("Unknown desktop action")

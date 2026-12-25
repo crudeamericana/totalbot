@@ -208,7 +208,7 @@ struct LauncherView: View {
                     }
                 }
                 if controller.running { Button("Stop ZipBot") { controller.stop() } }
-                Text("The standard package includes pinned Node and pnpm. First run needs Python and Docker. Local AI also needs Ollama. Install missing prerequisites, then retry.").font(.caption).foregroundStyle(.secondary)
+                Text("The standard package includes pinned Node and pnpm. First run needs Python and Docker. Local AI can download its own verified Ollama runtime after you approve.").font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 12) {
                     Link("Python", destination: URL(string: "https://www.python.org/downloads/macos/")!)
                     Link("Node.js", destination: URL(string: "https://nodejs.org/")!)

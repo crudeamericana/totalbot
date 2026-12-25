@@ -10,7 +10,7 @@ licenses are included. The build downloads these from official Node/npm sources
 and aborts on checksum mismatch.
 
 **Not yet fully self-contained:** Python 3 and Docker Compose must already be
-installed and running; local-model mode additionally needs Ollama. The launcher
+installed and running. For local-model mode, the launcher can download a private, pinned official Ollama runtime after explicit confirmation (186 MB), verify the archive, exact file manifest and code signature, and retain it separately from the workspace. It uses an existing Ollama if available and does not install a system service. The launcher
 links missing prerequisites and reuses the existing local wizard. It does not
 install system software, create accounts, start paid plans or accept service terms
 on the user's behalf. Local Docker stores are created with private random
@@ -26,6 +26,7 @@ In a reviewed clean checkout with Xcode command line tools:
 python3 -B packaging/macos/test_package.py
 python3 -B packaging/macos/test_desktop.py
 python3 -B packaging/macos/test_upgrade.py
+python3 -B packaging/macos/test_ollama_runtime.py
 packaging/macos/build.sh "$HOME/Desktop/ZipBot-dev.dmg"
 ```
 
@@ -94,3 +95,14 @@ Before public release verify on a clean supported Mac:
 
 The Linux checks do not establish macOS binary execution, Gatekeeper acceptance,
 actual Mac chat or an upgraded live Mac database.
+
+## macOS evidence (2026-12-24)
+
+[Standard public macOS 15 runner](https://github.com/crudeamericana/totalbot/actions/runs/51691242314)
+successfully compiled the native SwiftUI app for both architectures, executed
+the bundled Node and pnpm binaries on Apple Silicon, verified ad hoc code
+signing, made and mounted a real disk image, then staged and reopened its
+committed source. This was a development image (not notarized). Twenty-two
+portable tests passed on the Mac runner; the Linux-only build-refusal test
+was skipped. Native UI use, real first reply and upgrade with live chat
+history remain separate gates.

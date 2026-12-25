@@ -52,7 +52,7 @@ class DesktopTest(unittest.TestCase):
         self.assertEqual(self.events,[("signup",{"code":"fixture-code"})])
 
     def test_dispatch_reuses_existing_wizard_no_remote_custom_database(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(desktop,"ROOT",Path(tmp)), patch.object(desktop.wizard,"local") as local:
+        with tempfile.TemporaryDirectory() as tmp, patch.object(desktop,"ROOT",Path(tmp)), patch.object(desktop.wizard,"local") as local, patch.object(desktop.wizard,"local_preflight"), patch.object(desktop.wizard,"need"), patch.object(desktop.wizard.local_stack,"check_docker"), patch.object(self.controller,"run"), patch.object(desktop.wizard.local_models,"hardware"), patch.object(desktop.wizard.local_models,"recommendation",return_value=1), patch.object(desktop.ollama_runtime,"ensure",return_value=Path("/fixture/ollama")), patch.dict(desktop.os.environ,{},clear=False):
             self.controller.execute("local")
             local.assert_called_once_with("ollama_local")
             (Path(tmp)/".env").write_text("fixture")

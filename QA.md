@@ -211,3 +211,30 @@ retained; no forced incompatible major versions or claim of zero
 vulnerabilities. Supplier remediation or tested CLI isolation remains
 an installer release gate. Real free-account provider consent/inference
 and signed/notarized Mac packaging remain unverified.
+
+## Native Mac packaging and isolated local dependencies (2026-12-24)
+
+Standard free public macOS 15 runner [51691242314](https://github.com/crudeamericana/totalbot/actions/runs/51691242314)
+compiled universal SwiftUI, ran the pinned Node/pnpm executables on Apple Silicon,
+created, ad-hoc signed, verified and mounted a real development DMG; exact
+source staging/reopen succeeded. Twenty-two portable tests passed (one Linux-only
+test skipped). No signed public distribution, upload, live first reply, or
+upgrade with actual Mac database history was asserted.
+
+A clean local filtered install with pinned pnpm 12.29.0 selected only two of
+three workspace projects (app and avatar); neither the Vercel CLI nor its support
+package was linked or present in the virtual store. Avatar build, Prisma client
+generation, separate app typecheck, and 35 focused TypeScript tests passed.
+The installer now uses that exact frozen, scripts-disabled filter locally.
+The CLI keeps its own typecheck in the developer full-check script; cloud
+installation still retains the reviewed existing CLI. This isolates the earlier
+CLI-only advisory exposure from fresh local installs; it does not repair the
+supplier's cloud-CLI advisories.
+
+Native first run now checks Docker and the measured model fit before downloading
+the optional private Ollama CLI. The official 0.40.25 archive checksum and
+55 extracted file/link entries are pinned; archive layout and modified-cache
+denial were tested. The package retains Python and Docker prerequisites rather
+than silently installing system software. The same-schema upgrade fixture
+keeps the exact private Docker store identity and prior workspace, and rejects
+schema drift; no live database restore proof is claimed.

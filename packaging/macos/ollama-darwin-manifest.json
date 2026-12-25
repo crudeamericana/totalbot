@@ -1,0 +1,167 @@
+{
+  "CPP_HTTPLIB_LICENSE": {
+    "sha256": "4b45cbe16d7b71b89ae6127e26e0d90a029198ca5e958ad8e3d0b8bbed364d8b"
+  },
+  "DLPACK_LICENSE": {
+    "sha256": "3e8f6bc39276a586d60c8c5aaece2ff989262181cf2b3d2a128db58f97a9300c"
+  },
+  "FMT_LICENSE": {
+    "sha256": "07580f2a3b35709ce703d523f447b242f6dfec7582a8c0df102c7fa2849375f8"
+  },
+  "GO_LICENSE": {
+    "sha256": "3d4141fbdef53a211326be2e0278e1b9959b4d848bcf727dd230636a3523c00c"
+  },
+  "LLAMA_CPP_LICENSE": {
+    "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+  },
+  "LLAMA_CPP_VENDORS_LICENSE": {
+    "sha256": "f32f273fecaf4d0311ea1d7f2bd2836ff1c692d21fb3857466954ba68e9af201"
+  },
+  "MLX_C_LICENSE": {
+    "sha256": "44326a4ea062241ae6fc26ee2ec90bdc81af7eb7b9d3966181b733fa69d42057"
+  },
+  "MLX_LICENSE": {
+    "sha256": "ccfab7ccb2ea306f71531c8ca77bb55507606cd90768b1e32b8b52ab5b48cf01"
+  },
+  "PICOJSON_LICENSE": {
+    "sha256": "52a7da16781b4b899382c9ddfcf059235cdee73e2f45cfd7402c2ae9a2e9d28d"
+  },
+  "XGRAMMAR_LICENSE": {
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  "XGRAMMAR_NOTICE": {
+    "sha256": "769c6907073c65801bfcfe3ce1c0e80bf0ae4e124e2769d4f026c038ad583c0f"
+  },
+  "libggml-base.1.3.0.dylib": {
+    "sha256": "450cbfa1425d6fc30a71167d870de44979aaf613407e88cc20eb2d736fc833ca"
+  },
+  "libggml-base.1.dylib": {
+    "link": "libggml-base.1.3.0.dylib"
+  },
+  "libggml-base.dylib": {
+    "link": "libggml-base.1.dylib"
+  },
+  "libggml-blas.so": {
+    "sha256": "3703fdbf064db186e8f06d9034cc90707dac9d2df46bfc415109db399c96687c"
+  },
+  "libggml-cpu-alderlake.so": {
+    "sha256": "3d3d91b72da79b9ecc0d9a51e5394af1c0467b58cd86e4694a8ed12364954f4b"
+  },
+  "libggml-cpu-cannonlake.so": {
+    "sha256": "5e8c0fc8e1f13e8529b3e92792707a2184f5e27b735aa9fdcdbb3af8e141eefa"
+  },
+  "libggml-cpu-cascadelake.so": {
+    "sha256": "f25a3129adb1ea40b5c05e4a19de8e35caa158210a417623fa1b0d6dd49007e6"
+  },
+  "libggml-cpu-cooperlake.so": {
+    "sha256": "8cc322eaf6aa7411d0e7b33140d7ad55d7b05cc3c0439299467685dd64a1513f"
+  },
+  "libggml-cpu-haswell.so": {
+    "sha256": "97a349ab05cdef95d4a104ac04d5c27b024a8fca6731ea1ffb4144e4e2c27ba9"
+  },
+  "libggml-cpu-icelake.so": {
+    "sha256": "a4448a0317236cfb89143f6d6fdb37a59360c6e64412e02bce620197257a5078"
+  },
+  "libggml-cpu-ivybridge.so": {
+    "sha256": "cd336f79f9cbed335248661776acf419ff7ad8c0a3415d30877008e904234387"
+  },
+  "libggml-cpu-piledriver.so": {
+    "sha256": "2cfb6ac4dfe8f5972bdb5a6614f3e4d0e79f7cfd9c8ef0d586631f8cc64ab3f3"
+  },
+  "libggml-cpu-sandybridge.so": {
+    "sha256": "54ac1574a47fdd7a990f85c7ad71bda46ce991496d6e4712ce1daef443c40268"
+  },
+  "libggml-cpu-sapphirerapids.so": {
+    "sha256": "a0b805c80b11622302f240f5e16b2f045dc8c3e39818abe2d7a26d86b6acdfbc"
+  },
+  "libggml-cpu-skylakex.so": {
+    "sha256": "af8f0549343011dd62fc990d866acebf5e58886a851cca474f38b60b9a41a9fa"
+  },
+  "libggml-cpu-sse42.so": {
+    "sha256": "2b2b3766d16ccfc6496cad9e5b5f09d0709996a0f03605ac7d06a663d821c0f0"
+  },
+  "libggml-cpu-x64.so": {
+    "sha256": "8da8637dc1209a4500d9d9f5f175c7d49c8da655350f236e98ca19736bfd345c"
+  },
+  "libggml-cpu-zen4.so": {
+    "sha256": "01f1e2b5530478fc55d526bec90a23901ae54951604c2ceafddf3e91478130cc"
+  },
+  "libggml.1.3.0.dylib": {
+    "sha256": "b34004dd90cfb879e5a0fac0fb693892dd48b510f9b35332f4bfd058be7194a0"
+  },
+  "libggml.1.dylib": {
+    "link": "libggml.1.3.0.dylib"
+  },
+  "libggml.dylib": {
+    "link": "libggml.1.dylib"
+  },
+  "libllama-common.1.2.0.dylib": {
+    "sha256": "9236ff2e14adb054fe233d59a49b9930a132662d9209205f9c014b3735c9b41b"
+  },
+  "libllama-common.1.dylib": {
+    "link": "libllama-common.1.2.0.dylib"
+  },
+  "libllama-common.dylib": {
+    "link": "libllama-common.1.dylib"
+  },
+  "libllama-quantize-impl.dylib": {
+    "sha256": "a759be76ea160f4b72d9ffbeff8431fe47f86c1bf77fbf2cdc98bb1f49fb4f3c"
+  },
+  "libllama-server-impl.dylib": {
+    "sha256": "017e17adef716f65f7ddb888473d084008ca653ac15b5c13720baced307eed2e"
+  },
+  "libllama.1.2.0.dylib": {
+    "sha256": "bfb2b6855b9a842377b29bdf29f86109c38050680e739bbe11f438675144b285"
+  },
+  "libllama.1.dylib": {
+    "link": "libllama.1.2.0.dylib"
+  },
+  "libllama.dylib": {
+    "link": "libllama.1.dylib"
+  },
+  "libmtmd.1.2.0.dylib": {
+    "sha256": "e416c9469a1378c5012fa1762d22f958f80ada9bb308ee5456f5e71ae2cd0fae"
+  },
+  "libmtmd.1.dylib": {
+    "link": "libmtmd.1.2.0.dylib"
+  },
+  "libmtmd.dylib": {
+    "link": "libmtmd.1.dylib"
+  },
+  "llama-quantize": {
+    "sha256": "5022a1553e59b548ffe8331be41907cc88a093dbf7783fb66f0967c200af6911"
+  },
+  "llama-server": {
+    "sha256": "8ce2fe0554b59b5071d72e59d6f91ff28f82011d30e5ab1fa9294e11d2bdbf7b"
+  },
+  "mlx_metal_v3/libmlx.dylib": {
+    "sha256": "b4d25d1020496c9bd637564588819f38eaa14d2bd9f95590c6e74d8888a50a4e"
+  },
+  "mlx_metal_v3/libmlxc.dylib": {
+    "sha256": "ba72c3053fab621074de777f3e30b2b180039b85170a7bd5d9ed7280a8e3c49c"
+  },
+  "mlx_metal_v3/libollama_xgrammar.dylib": {
+    "sha256": "c4bb56ef5b1259b7c2a77dcb05a01f5ec2c5197376c9e36202506ba8df8afc61"
+  },
+  "mlx_metal_v3/mlx.metallib": {
+    "sha256": "dbc3e13f54103731e4aeeffb71663803abc01df4c15a32d4ee69aa4a75df5b36"
+  },
+  "mlx_metal_v4/libjaccl.dylib": {
+    "sha256": "939493aef6b0f952c788f1f2cafca504bf16851c121dbf1713b381687b45d524"
+  },
+  "mlx_metal_v4/libmlx.dylib": {
+    "sha256": "11be423e37ad7724f8231da6f3b9ebf30e15bc07f5da989e138bf9d6f1740a6f"
+  },
+  "mlx_metal_v4/libmlxc.dylib": {
+    "sha256": "c6b046f3298d7bcdd8f4131bf84fcde9bf9fb2922d40ac36b6cde715f4500338"
+  },
+  "mlx_metal_v4/libollama_xgrammar.dylib": {
+    "sha256": "e662d35f47c3612e1cc3359f044bec8a7f0b7e576477231a9cc3ab36661a037b"
+  },
+  "mlx_metal_v4/mlx.metallib": {
+    "sha256": "26e3167edd00f739a4a691574f119412b73a4b40b2da8a159b157ebeec93fa09"
+  },
+  "ollama": {
+    "sha256": "5efe05966431fa3236c272fb8d78268fdad9f7bd0475a6ec4555a25b804829c7"
+  }
+}
