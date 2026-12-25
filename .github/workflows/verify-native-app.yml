@@ -1,0 +1,40 @@
+name: Verify native Mac full app
+on:
+  push:
+    branches: [macos-native-app-verification]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: zipbot-native-app
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    steps:
+      - name: Build self-contained native DMG and prove local app/history
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/crudeamericana/totalbot.git source
+          cd source
+          git checkout --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -B packaging/macos/test_package.py
+          python3 -B packaging/macos/test_desktop.py
+          python3 -B packaging/macos/test_upgrade.py
+          python3 -B packaging/macos/test_native_stores.py
+          python3 -B packaging/macos/test_ollama_runtime.py
+          packaging/macos/build.sh "$RUNNER_TEMP/ZipBot-x64-dev.dmg"
+          mount_dir="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$RUNNER_TEMP/ZipBot-x64-dev.dmg"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          app="$mount_dir/ZipBot.app"
+          codesign --verify --strict "$app"
+          runtime="$app/Contents/Resources/runtime/x64"
+          export PATH="$runtime/native/python/bin:$runtime/bin:$PATH"
+          test "$(node --version)" = v26.15.0
+          test "$(pnpm --version)" = 12.29.0
+          python3 -B packaging/macos/smoke_native_stores.py "$runtime/native"
+          python3 -B packaging/macos/smoke_native_app.py "$app"
+          echo "Verified actual packaged native first reply, routine lock/dispatch and retained history. No user credentials or paid providers."

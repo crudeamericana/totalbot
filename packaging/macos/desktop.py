@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import setup as wizard
 import ollama_runtime
+import native_stores
 
 class Cancelled(Exception):
     pass
@@ -161,27 +162,47 @@ class Desktop:
         wizard.show_signup = self.signup
         wizard.getpass.getpass = self.secret
         wizard.local_models.report = self.report
+        legacy=(ROOT/wizard.local_stack.FILE).is_file()
+        native=native_stores.exists(ROOT)
+        if legacy and native:
+            raise ValueError("Two storage identities detected. No database was changed.")
         if action == "stop":
-            wizard.stop_local()
+            if legacy: wizard.stop_local()
+            else: self.emit("status",text="Native stores stop automatically with ZipBot. Your data is retained.")
         elif action in ("local","free"):
-            if (ROOT/".env").exists() and not (ROOT/wizard.local_stack.FILE).is_file():
+            if (ROOT/".env").exists() and not legacy and not native:
                 raise ValueError("Existing custom storage was detected. Use the advanced installer rather than changing it.")
-            if action == "local":
-                # Run basic local checks before downloading anything.
-                wizard.local_preflight()
+            wizard.local_preflight()
+            if legacy:
+                # Preserve the original Docker volumes. Never create a separate
+                # native database behind an existing user's settings.
                 wizard.need("docker","https://docs.docker.com/get-docker/")
                 wizard.local_stack.check_docker(self.run,ROOT)
                 try:
                     self.run(["docker","info","--format","{{.ServerVersion}}"],capture=True,env=wizard.local_stack.child_env())
                 except (OSError,subprocess.SubprocessError):
-                    raise ValueError("Open Docker Desktop and wait until its local engine is running, then retry.")
+                    raise ValueError("This existing installation uses Docker. Open its local engine and retry; your history is retained.")
+            else:
+                native_runtime=native_stores.packaged_runtime()
+            if action == "local":
                 if not (ROOT/wizard.local_models.CACHE).exists():
                     hw=wizard.local_models.hardware(ROOT)
                     if wizard.local_models.recommendation(wizard.local_models.catalog(),hw) is None:
                         raise ValueError("No reviewed local model fits the measured memory and storage. Free resources or choose free cloud AI instead; no model was downloaded.")
                 binary=ollama_runtime.ensure(ROOT,self.confirm,self.emit)
                 os.environ["PATH"]=str(binary.parent)+os.pathsep+os.environ.get("PATH","")
-            wizard.local("ollama_local" if action == "local" else "openrouter_free")
+            model="ollama_local" if action == "local" else "openrouter_free"
+            if legacy:
+                wizard.local(model)
+            else:
+                self.confirm("Start ZipBot with its own private local database and queue? Locked app dependencies may download once. No system service or account needed.")
+                root,values=native_stores.prepare(ROOT)
+                urls=wizard.local_stack.urls(values)
+                wizard.local_env(urls,model)
+                runtime=wizard.local_runtime_env(urls,model)
+                self.emit("status",text="Starting your private local database and queue")
+                with native_stores.running(root,native_runtime,values):
+                    wizard.start_local_web(runtime)
         else:
             raise ValueError("Unknown desktop action")
 

@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 from desktop import session_lock, wizard
+import native_stores
 
 MARKER = ".zipbot-package-source"
 
@@ -48,12 +49,14 @@ def upgrade(workspace, stage):
             raise ValueError("Unrecognized previous version.")
         if checked_tree(workspace) != checked_tree(stage):
             raise ValueError("This update changes the database schema. Your history is untouched; a verified database backup and migration are required.")
-        values=wizard.local_stack.config(workspace) if (workspace/wizard.local_stack.FILE).is_file() else None
-        if not values:
-            raise ValueError("Custom or missing local storage; update refused without a reviewed migration.")
+        legacy=(workspace/wizard.local_stack.FILE).is_file()
+        native=native_stores.exists(workspace)
+        if legacy==native:
+            raise ValueError("Custom, missing or conflicting storage identity; update refused.")
+        values=wizard.local_stack.config(workspace) if legacy else native_stores.existing_values(workspace)
         wizard.local_stack.verify_app_env(workspace,values)
-        for name in (".env",wizard.local_stack.FILE):
-            copy_private(workspace/name,stage/name)
+        copy_private(workspace/".env",stage/".env")
+        if legacy:copy_private(workspace/wizard.local_stack.FILE,stage/wizard.local_stack.FILE)
         cache=workspace/".zipbot-models"
         if cache.exists() or cache.is_symlink():
             if cache.is_symlink() or not cache.is_dir() or cache.stat().st_mode & 0o077 or any(p.is_symlink() for p in cache.rglob("*")):

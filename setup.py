@@ -286,6 +286,9 @@ def local(model_override=None):
         runtime=local_runtime_env(model_override=model_override)
     else:
         raise ValueError("Choose docker or existing")
+    start_local_web(runtime)
+
+def start_local_web(runtime):
     def start_web():
         # The local app needs no cloud provisioning CLI; do not install its
         # transitive build tooling on a user's local machine.
