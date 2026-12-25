@@ -18,7 +18,7 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "build": "pnpm --filter open-bot-avatar build && prisma generate && prisma migrate deploy && next build",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm knip",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm typecheck:cli && pnpm test && pnpm knip",
     "db:generate": "prisma migrate dev",
     "db:migrate": "prisma migrate deploy",
     "db:studio": "prisma studio",
@@ -32,7 +32,8 @@
     "preview": "next build && next start",
     "start": "next start",
     "test": "vitest run",
-    "typecheck": "pnpm --filter open-bot-avatar build && tsc --noEmit"
+    "typecheck": "pnpm --filter open-bot-avatar build && tsc --noEmit",
+    "typecheck:cli": "pnpm --filter create-botstack exec tsc --noEmit"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.105",

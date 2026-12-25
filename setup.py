@@ -287,7 +287,9 @@ def local(model_override=None):
     else:
         raise ValueError("Choose docker or existing")
     def start_web():
-        run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"])
+        # The local app needs no cloud provisioning CLI; do not install its
+        # transitive build tooling on a user's local machine.
+        run(["pnpm", "--filter", "botstack...", "--fail-if-no-match", "install", "--frozen-lockfile", "--ignore-scripts"])
         run(["pnpm", "--filter", "open-bot-avatar", "build"])
         run(["pnpm", "exec", "prisma", "generate"])
         run(["pnpm", "exec", "prisma", "migrate", "deploy"],env=runtime)

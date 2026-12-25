@@ -68,6 +68,7 @@ class LocalStack(unittest.TestCase):
             wizard.local()
             env.assert_called_once_with()
             commands=[x.args[0] for x in run.call_args_list]
+            self.assertEqual(commands[0],["pnpm","--filter","botstack...","--fail-if-no-match","install","--frozen-lockfile","--ignore-scripts"])
             self.assertEqual(commands[1],["pnpm","--filter","open-bot-avatar","build"])
             self.assertEqual(commands[3],["pnpm","exec","prisma","migrate","deploy"])
             self.assertEqual(commands[4],["pnpm","dev","--hostname","127.0.0.1","--port","3000"])

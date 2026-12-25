@@ -43,6 +43,7 @@
   "exclude": [
     "node_modules",
     "packages/open-bot-avatar",
+    "cli",
     "**/src/modules/*/index.template.ts",
     "**/__fixtures__",
     "**/dist"
