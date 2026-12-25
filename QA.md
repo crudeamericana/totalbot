@@ -456,3 +456,39 @@ and one Linux-only test was skipped. This verifies the specific reviewed
 12→13 migration and same database runtime; arbitrary schema changes,
 other storage identities and major database-version upgrades remain
 refused. No external provider account or paid inference was involved.
+
+
+## Controlled Mac beta packages (2026-12-25)
+
+Owner elected to defer Developer ID/notarization for beta testing.
+No additional UI warnings or prompts were added; the normal macOS
+security behavior remains unchanged. Exact product source
+`6a1967d78f9fe653391668248b9796bf5a8dc131` was built on standard public macOS Intel 15
+and Apple Silicon 26 hosts (native source deployment target macOS 14).
+Both images were actually built, verified, mounted, checked for the
+universal launcher, authentic pinned source and runtime versions, then
+started using private temporary accounts/DBs. The Free AI mode returned
+the real official OpenRouter authorization redirect without signing up,
+exchanging tokens or calling paid inference. The compatible update
+reopened the same assistant and conversation greeting; private stores
+stopped. The earlier separate real local Qwen and schema-upgrade proof
+remains documented above.
+
+Intel artifact: [run 51751741655](https://github.com/crudeamericana/totalbot/actions/runs/51751741655),
+artifact 17836027431, 205,012,264-byte archive, DMG 205,011,703
+bytes, SHA-256
+`6251eeb52c76dde54ad6bd57efe472c16dd80bbb2aaf2c8877d93f8359720c9e`.
+Apple Silicon artifact: [run 51753834345](https://github.com/crudeamericana/totalbot/actions/runs/51753834345),
+artifact 17836885231, 209,371,604-byte archive, DMG 209,371,035
+bytes, SHA-256
+`9c1acc23ac5924f56ea0804433d5b0b707e7a87190cb67173a02b1269668f8e2`.
+The combined archive size is below the conservative 480 MB CI cap;
+retention is one day. GitHub confirmed both uploads and unexpired
+artifact records. The first Intel build had verified its DMG and source
+archive but failed the architecture-readback command syntax, fixed
+before the successful retry. The initial Apple Silicon macOS 15 jobs
+were cancelled while queued by GitHub; the standard macOS 26 ARM job
+succeeded. No public GitHub Release, website publication, Apple
+enrollment, live provider account consent or paid service was created.
+The user beta will verify the actual download on their own Mac;
+provider consent is user-controlled and only necessary to try Free AI.

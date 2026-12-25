@@ -256,3 +256,40 @@ matched its byte-for-byte pre-update manifest; supervised shutdown
 closed all private ports. Independent actual Linux native-store success
 and injected mismatch-denial tests also passed. This is the narrow
 reviewed native schema transition, not arbitrary future migrations.
+
+
+## Reproducible open-source beta packages
+
+The existing native builder has a separate ad-hoc beta path and needs no
+Apple Developer account. It does not change the app's startup flow or
+add any warning or authorization prompt of its own. macOS retains its
+normal Gatekeeper behavior. From a clean reviewed source checkout on
+the matching Mac architecture:
+
+```sh
+ZIPBOT_RELEASE=0 ZIPBOT_SIGN_IDENTITY=- ZIPBOT_NOTARY_PROFILE= ZIPBOT_BUNDLE_TOOLCHAIN=1 \
+  packaging/macos/build.sh "$HOME/Desktop/ZipBot-$(uname -m).dmg"
+```
+
+The 2026-12-25 beta packages were built from exact product source
+`6a1967d78f9fe653391668248b9796bf5a8dc131` on standard free public GitHub-hosted runners. Each
+contains the complete pinned native runtime for its host architecture,
+a universal launcher, the exact source archive, and existing license
+notices. Both DMGs passed image verification, read-only mount, strict
+ad-hoc signature, source hash, native runtime versions, actual local
+private account and assistant startup, official OpenRouter redirect
+(without external authorization), and compatible history reopen.
+Each temporary Actions artifact contains the DMG, its SHA-256 checksum,
+and source/architecture/signing metadata. These are beta artifacts,
+not a notarized release or public launch.
+
+- [Apple Silicon build](https://github.com/crudeamericana/totalbot/actions/runs/51753834345):
+  `ZipBot-arm64.dmg`, SHA-256
+  `9c1acc23ac5924f56ea0804433d5b0b707e7a87190cb67173a02b1269668f8e2`.
+- [Intel build](https://github.com/crudeamericana/totalbot/actions/runs/51751741655):
+  `ZipBot-x64.dmg`, SHA-256
+  `6251eeb52c76dde54ad6bd57efe472c16dd80bbb2aaf2c8877d93f8359720c9e`.
+
+Artifacts require a signed-in GitHub account and expire after one day.
+A trusted future notarized build remains a separate explicit release
+mode, not a prerequisite for this beta.
