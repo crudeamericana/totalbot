@@ -307,3 +307,20 @@ CA trust bundle, and records bounded update diagnostics in its synthetic
 smoke. The actual source-staging/upgrade launcher passed a portable fixture
 that retained the external store, model cache and previous source backup.
 Real macOS upgrade verification remains distinct from these portable checks.
+
+
+[Successful Intel native full-app rerun](https://github.com/crudeamericana/totalbot/actions/runs/51702292936)
+at branch commit `ac7f21d7a033897831c48cf7c581b7215ff00810` completed the actual architecture-specific
+development DMG build, private native store lifecycle, exact first Qwen reply,
+cross-owner chat rejection and live Valkey/routine dispatch test (1 passed,
+27.36s). The actual compatible source-update entry point retained the same
+signed-in owner, assistant, exact first reply, native store identity, persisted
+queue fixture and model-cache inode. Restart and final supervised stop
+passed; all private service ports closed. The earlier failed upgrade was
+not counted as a pass. This confirms the same-schema simulated-version-bump
+path, not a schema-changing migration or automatic local scheduler. The
+separate ARM follow-up was cancelled before runner execution; its prior
+native build/free-entry proof remains valid. No external provider signup,
+paid inference or actual customer data was used. Public Developer ID
+signing/notarization, fresh-user Gatekeeper/UI proof and authorized live
+free-provider token exchange/inference remain separate release gates.

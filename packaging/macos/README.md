@@ -172,3 +172,15 @@ created the synthetic private account and assistant, and returned the official
 OpenRouter authorization URL. The provider was not contacted and no account
 or credentials were created externally. The actual Intel local first-reply
 and persisted conversation upgrade acceptance is separate.
+
+
+[Actual Intel native app and history-upgrade verification](https://github.com/crudeamericana/totalbot/actions/runs/51702292936)
+passed from a mounted, ad hoc signed DMG with the pinned native stores.
+A synthetic owner registered, received a real local Qwen3 reply, and kept
+the same signed-in account, assistant and exact stored reply after the
+compatible source update and restart. The model cache stayed outside the
+versioned workspace. A real Valkey lock/routine dispatch test and clean
+final shutdown passed. The compatible update used a simulated older
+version marker and the same schema; no schema migration, live external
+provider consent, trusted public notarization or automatic local scheduler
+is claimed. See QA.md for detailed evidence.
