@@ -43,6 +43,15 @@ class UpgradeTest(unittest.TestCase):
         self.assertEqual(upgrade.wizard.local_stack.urls(upgrade.wizard.local_stack.config(self.old)),self.urls)
         self.assertFalse(self.new.exists())
 
+    def test_native_store_stays_outside_versioned_workspace(self):
+        native=self.base/"native-store";native.mkdir(mode=0o700)
+        (self.old/upgrade.wizard.local_stack.FILE).rename(native/upgrade.wizard.local_stack.FILE)
+        (native/"history.fixture").write_text("persisted")
+        upgrade.upgrade(self.old,self.new)
+        self.assertEqual((native/"history.fixture").read_text(),"persisted")
+        self.assertFalse((self.old/upgrade.wizard.local_stack.FILE).exists())
+        self.assertEqual(upgrade.wizard.local_stack.urls(upgrade.native_stores.existing_values(self.old)),self.urls)
+
     def test_schema_change_refuses_before_writes(self):
         (self.new/"prisma/migrations/001/migration.sql").write_text("changed")
         with self.assertRaisesRegex(ValueError,"database schema"):

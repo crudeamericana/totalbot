@@ -47,6 +47,18 @@ if [[ "${ZIPBOT_BUNDLE_TOOLCHAIN:-1}" == 1 ]]; then
     done
   done
 fi
+case "$(uname -m)" in arm64) native_arch=arm64 ;; x86_64) native_arch=x64 ;; *) die "Unsupported native architecture";; esac
+/bin/bash packaging/macos/native-toolchain.sh "$res/runtime/$native_arch/native"
+while IFS= read -r -d '' binary; do
+  if [[ -x "$binary" || "$binary" == *.dylib || "$binary" == *.so ]] && /usr/bin/file -b "$binary" | grep -q 'Mach-O'; then
+    if [[ "$identity" == "-" ]]; then
+      codesign --force --sign - "$binary"
+    else
+      codesign --force --timestamp --options runtime --sign "$identity" "$binary"
+    fi
+    codesign --verify --strict "$binary"
+  fi
+done < <(find "$res/runtime/$native_arch/native" -type f -print0)
 if [[ "$identity" == "-" ]]; then
   [[ -z "${ZIPBOT_NOTARY_PROFILE:-}" ]] || die "Notarization requires Developer ID signing."
   codesign --force --sign - "$app"

@@ -208,13 +208,10 @@ struct LauncherView: View {
                     }
                 }
                 if controller.running { Button("Stop ZipBot") { controller.stop() } }
-                Text("The standard package includes pinned Node and pnpm. First run needs Python and Docker. Local AI can download its own verified Ollama runtime after you approve.").font(.caption).foregroundStyle(.secondary)
+                Text("ZipBot includes its own Python, Node, database and queue. Local AI can download a verified Ollama runtime after you approve. No Terminal or Docker needed for new installations.").font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 12) {
-                    Link("Python", destination: URL(string: "https://www.python.org/downloads/macos/")!)
-                    Link("Node.js", destination: URL(string: "https://nodejs.org/")!)
-                    Link("pnpm", destination: URL(string: "https://pnpm.io/installation")!)
-                    Link("Docker", destination: URL(string: "https://docs.docker.com/get-docker/")!)
-                    Link("Ollama", destination: URL(string: "https://ollama.com/download")!)
+                    Link("Setup help", destination: URL(string: "https://github.com/crudeamericana/totalbot/tree/main/packaging/macos")!)
+                    Link("Legacy Docker help", destination: URL(string: "https://docs.docker.com/get-docker/")!)
                 }.font(.caption)
             }
             .padding(24)

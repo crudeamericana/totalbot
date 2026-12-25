@@ -252,3 +252,37 @@ customer database or public artifact was involved. This is actual Mac local
 inference, not a complete Mac app/managed Docker first-reply or existing chat
 history upgrade. The normal Mac installation still requires Python and a local
 Docker engine; PostgreSQL/pgvector and Redis are provisioned by the wizard.
+
+## Native self-contained Mac candidate (2026-12-24)
+
+The native package now builds its own pinned PostgreSQL 17.12/pgvector
+0.8.7 and Valkey 8.1.13 from official source, bundles standalone CPython
+3.13.18 as well as Node/pnpm, retains upstream licenses, and uses private
+native storage outside the versioned workspace. Legacy Docker-based
+installations retain their original volume identity. No system installer,
+administrator access, shared database or payment-card setup is performed
+for a new native install. The universal launcher is packaged with the
+matching host-architecture stores.
+
+[Apple Silicon native runtime verification](https://github.com/crudeamericana/totalbot/actions/runs/51699108599)
+passed real compilation, relocation, authenticated PostgreSQL/pgvector and
+Valkey startup, shutdown and reopening persisted fixture history. The first
+build had failed closed at a normalized /var library path; relocation was
+corrected before the successful retry.
+
+[Apple Silicon native package verification](https://github.com/crudeamericana/totalbot/actions/runs/51700637539)
+passed actual ad hoc signed DMG build/mount, bundled runtime execution,
+local dependency install, native store startup and migration, private
+synthetic account registration, first assistant creation, and the official
+OpenRouter authorization redirect. No actual provider consent, token exchange,
+signup or inference was performed on that free-mode test. The native store
+lifecycle/history smoke passed again. The local-model Intel full-app smoke
+is separate, not inferred from this free-entry test.
+
+Linux checks: 33 portable native packaging/store/upgrade/runtime tests,
+43 existing Python installer tests, app typecheck and 33 focused TS tests
+passed; the new actual-native-store TS test skipped without its explicit
+fixture flag. Source updates preserve the native store identity; any
+schema-changing upgrade is refused until a verified backup/migration path
+exists. Local automatic durable routine scheduling is still distinct from
+the existing hosted Vercel queue; no claim of local automatic scheduling.
