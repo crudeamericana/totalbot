@@ -1,0 +1,26 @@
+name: Verify native Mac runtime
+on:
+  push:
+    branches: [macos-native-store-verification]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: zipbot-native-mac
+  cancel-in-progress: true
+jobs:
+  runtime:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Build native runtime from pinned official sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/crudeamericana/totalbot.git source
+          cd source
+          git checkout --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          packaging/macos/native-toolchain.sh "$RUNNER_TEMP/native-runtime"
+          "$RUNNER_TEMP/native-runtime/python/bin/python3" -c 'import ssl, sqlite3; print(ssl.OPENSSL_VERSION)'
+          "$RUNNER_TEMP/native-runtime/postgres/bin/postgres" --version
+          "$RUNNER_TEMP/native-runtime/valkey/valkey-server" --version
