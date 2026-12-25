@@ -4,10 +4,13 @@ on:
     branches: [macos-package-verification]
   workflow_dispatch:
 permissions: {}
+concurrency:
+  group: zipbot-macos-package-verification
+  cancel-in-progress: true
 jobs:
   package:
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Verify exact public source
         shell: bash
@@ -18,6 +21,8 @@ jobs:
           git checkout --detach "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 -B packaging/macos/test_package.py
+          python3 -B packaging/macos/test_desktop.py
+          python3 -B packaging/macos/test_upgrade.py
           packaging/macos/build.sh "$RUNNER_TEMP/ZipBot-dev.dmg"
           mount_dir="$(mktemp -d)"
           hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$RUNNER_TEMP/ZipBot-dev.dmg"
@@ -25,8 +30,13 @@ jobs:
           app="$mount_dir/ZipBot.app"
           codesign --verify --strict "$app"
           xcrun lipo -archs "$app/Contents/MacOS/ZipBot"
+          arch=arm64
+          if [[ "$(uname -m)" == x86_64 ]]; then arch=x64; fi
+          runtime="$app/Contents/Resources/runtime/$arch/bin"
+          test "$("$runtime/node" --version)" = v26.15.0
+          test "$(PATH="$runtime:$PATH" "$runtime/pnpm" --version)" = 12.29.0
           mkdir "$RUNNER_TEMP/fixture-home"
           HOME="$RUNNER_TEMP/fixture-home" /bin/bash "$app/Contents/Resources/Start.command" --prepare-only
           test -f "$RUNNER_TEMP/fixture-home/Library/Application Support/ZipBot/workspace/setup.py"
           HOME="$RUNNER_TEMP/fixture-home" /bin/bash "$app/Contents/Resources/Free.command" --prepare-only
-          echo "Verified native compile, universal app, ad hoc signing, DMG mount and real archive staging. No account, external provider or artifacts uploaded."
+          echo "Verified native compile, bundled executable versions, universal app, ad hoc signing, DMG mount and real archive staging. No account, external provider or artifacts uploaded."

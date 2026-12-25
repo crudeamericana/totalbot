@@ -11,14 +11,15 @@ case "$(basename -- "$0")" in
   Start.command) action=--local-models ;;
   Free.command) action=--free-models ;;
   Stop.command) action=--stop-local ;;
+  Update.command) action=--upgrade ;;
   *) die "Unexpected launcher name." ;;
 esac
-[[ $# -le 1 && ( $# -eq 0 || "$1" == "--prepare-only" ) ]] || die "Unknown launcher option."
+[[ $# -le 1 && ( $# -eq 0 || "$1" == "--prepare-only" || "$1" == "--desktop" ) ]] || die "Unknown launcher option."
 version="$(cat "$resources/source-commit")"
 [[ "$version" =~ ^[a-f0-9]{40}$ ]] || die "Invalid bundled source version."
 (cd "$resources" && shasum -a 256 -c source.sha256 >/dev/null) || die "Bundled source verification failed."
 [[ ! -L "$base" && ! -L "$workspace" ]] || die "Refusing a symbolic-link data location."
-if [[ "$action" == --stop-local && ! -d "$workspace" ]]; then
+if [[ ( "$action" == --stop-local || "$action" == --upgrade ) && ! -d "$workspace" ]]; then
   die "No existing ZipBot installation to stop."
 fi
 mkdir -p "$base"
@@ -35,8 +36,25 @@ trap 'exit 130' INT TERM
 if [[ -e "$workspace" ]]; then
   [[ -d "$workspace" && -f "$workspace/$marker" && ! -L "$workspace/$marker" ]] || die "Existing data is not a recognized ZipBot installation; no files changed."
   installed="$(cat "$workspace/$marker")"
+  if [[ "$action" == --upgrade && "$installed" != "$version" ]]; then
+    [[ "${1:-}" == "--desktop" ]] || die "Open ZipBot and choose Install compatible update."
+    stage="$(mktemp -d "$base/.prepare.XXXXXXXX")"
+    tar -xzf "$resources/source.tar.gz" -C "$stage"
+    [[ -f "$stage/packaging/macos/upgrade.py" ]] || die "Incomplete update package."
+    printf '%s\n' "$version" > "$stage/$marker"
+    export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:$PATH"
+    command -v python3 >/dev/null || die "Install Python 3 then retry."
+    python3 -B "$stage/packaging/macos/upgrade.py" "$workspace" "$stage"
+    exit 0
+  elif [[ "$action" == --upgrade ]]; then
+    printf '%s\n' '{"kind":"status","text":"Already up to date."}'
+    exit 0
+  fi
   [[ "$installed" == "$version" ]] || die "A different ZipBot version is installed. Your data and existing setup are preserved; use that version until a reviewed upgrade is available."
 else
+  if compgen -G "$base/previous-*" >/dev/null; then
+    die "A previous workspace backup exists; restore it before creating a new installation."
+  fi
   stage="$(mktemp -d "$base/.prepare.XXXXXXXX")"
   tar -xzf "$resources/source.tar.gz" -C "$stage"
   [[ -f "$stage/setup.py" && -f "$stage/pnpm-lock.yaml" ]] || die "Bundled source is incomplete."
@@ -46,8 +64,23 @@ else
 fi
 cleanup
 trap - EXIT INT TERM
-[[ $# -eq 0 ]] || { printf '%s\n' "ZipBot workspace prepared."; exit 0; }
+[[ "${1:-}" != "--prepare-only" ]] || { printf '%s\n' "ZipBot workspace prepared."; exit 0; }
+export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/Applications/Docker.app/Contents/Resources/bin:/Applications/Ollama.app/Contents/Resources:$PATH"
+runtime_arch="$(uname -m)"
+case "$runtime_arch" in arm64) runtime_arch=arm64 ;; x86_64) runtime_arch=x64 ;; *) runtime_arch="" ;; esac
+if [[ -n "$runtime_arch" && -d "$resources/runtime/$runtime_arch/bin" ]]; then
+  export PATH="$resources/runtime/$runtime_arch/bin:$PATH"
+fi
 command -v python3 >/dev/null || die "Install Python 3 from https://www.python.org/downloads/macos/ and reopen ZipBot."
+if [[ "${1:-}" == "--desktop" ]]; then
+  case "$action" in
+    --local-models) mode=local ;;
+    --free-models) mode=free ;;
+    --stop-local) mode=stop ;;
+  esac
+  cd -- "$workspace"
+  exec python3 packaging/macos/desktop.py "$mode"
+fi
 printf '\nZipBot will guide you through setup. Keep this Terminal open.\n'
 printf 'Your private data remains in %s.\n\n' "$workspace"
 cd -- "$workspace"

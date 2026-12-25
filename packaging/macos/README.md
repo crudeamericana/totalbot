@@ -1,13 +1,22 @@
-# ZipBot for macOS: packaging foundation
+# ZipBot for macOS
 
-A small native SwiftUI launcher for macOS 14+ with a universal arm64/x86_64
-build. It packages the exact committed ZipBot source, opens the existing
-interactive installer in Terminal, and gives users a clear on-device or free
-cloud model choice. It is **not yet a self-contained runtime**: Python 3,
-Node 26.15+, pnpm 12.29.0 and Docker Compose or dedicated local
-PostgreSQL/Redis are required. The existing wizard checks prerequisites,
-hardware, downloads and explicit confirmations; no model or account is
-provisioned merely by launching the app.
+Native SwiftUI launcher for macOS 14+ and universal arm64/x86_64 packaging.
+Choose on-device or free cloud AI in the launcher, see setup prompts and progress,
+copy your private setup code, open the assistant only after the local server is
+ready, and stop it from the launcher. Terminal is not required for the standard
+native path. The package bundles the exact reviewed Node 26.15.0 and pnpm 12.29.0
+macOS executables (both architectures); their official SHA-256/SHA-512 pins and
+licenses are included. The build downloads these from official Node/npm sources
+and aborts on checksum mismatch.
+
+**Not yet fully self-contained:** Python 3 and Docker Compose must already be
+installed and running; local-model mode additionally needs Ollama. The launcher
+links missing prerequisites and reuses the existing local wizard. It does not
+install system software, create accounts, start paid plans or accept service terms
+on the user's behalf. Local Docker stores are created with private random
+credentials, and the reviewed model is downloaded only after explicit consent.
+Free cloud AI uses the existing OpenRouter-first connection workflow. BYOK,
+custom storage and hosted control planes remain in the advanced project wizard.
 
 ## Build on a Mac
 
@@ -15,69 +24,73 @@ In a reviewed clean checkout with Xcode command line tools:
 
 ```sh
 python3 -B packaging/macos/test_package.py
+python3 -B packaging/macos/test_desktop.py
+python3 -B packaging/macos/test_upgrade.py
 packaging/macos/build.sh "$HOME/Desktop/ZipBot-dev.dmg"
 ```
 
-The output must not already exist. The archive is derived from the exact Git
-commit; ignored local data and untracked secrets are not packaged. The
-build creates a universal app, signs it ad hoc, puts it beside an Applications
-shortcut, verifies the image and prints its SHA-256. Ad hoc is for controlled
-development only: do not distribute this as a trusted public release or
-instruct users to bypass Gatekeeper.
+The output must not exist. The archive comes from the exact Git commit; ignored
+data and untracked secrets are excluded. The build verifies both pinned runtime
+archives, creates a universal app, signs it ad hoc, mounts an Applications
+shortcut in a compressed disk image, and verifies the output. A development
+build is not a trusted public release. `ZIPBOT_BUNDLE_TOOLCHAIN=0` is a
+build-time development-only omission for environments with the exact external
+toolchain; the normal image includes both architectures.
 
-For a later, authorized release using an existing Developer ID Application
-certificate and an existing notarytool Keychain profile, explicitly set
-`ZIPBOT_SIGN_IDENTITY` and `ZIPBOT_NOTARY_PROFILE` when invoking the same
-build. The script signs with hardened runtime, submits only when the notary
-profile is supplied, staples and verifies the ticket. No enrollment, account
-creation or credential entry is automated. See
-[Apple's distribution packaging guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
-Source selection is reproducible; signing timestamps, the SDK/compiler and
-disk-image metadata mean the final signed binary is not necessarily bit-for-bit
-reproducible.
+For an authorized public release, provide an existing Developer ID Application
+certificate and existing notarytool Keychain profile through
+`ZIPBOT_SIGN_IDENTITY` and `ZIPBOT_NOTARY_PROFILE`. The same script signs
+nested runtimes with scoped JIT entitlements, signs the app and image with
+hardened runtime, and submits/staples/verifies only when a notary profile is
+supplied. No enrollment or credential entry is automated. See
+[Apple's packaging guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
+Source selection is reproducible; signing timestamps, SDK and disk-image metadata
+mean signed output is not necessarily bit-for-bit reproducible.
 
 ## Data and lifecycle
 
-- The launcher never modifies the app bundle or asks for administrator rights.
-  A checksummed source archive is staged into a private
-  `~/Library/Application Support/ZipBot/workspace` once. The installer keeps
-  its private environment, model cache and storage configuration there.
-- Reopening the same package retains the workspace and user's data. A different
-  bundled source commit is refused rather than overwriting the existing
-  workspace. A migration/backup-based update workflow is a separate launch
-  gate; do not delete the directory to upgrade.
-- Run on this Mac starts the existing local model setup. Use free cloud AI
-  starts the existing OpenRouter-first local-control-plane setup. Both require
-  the setup terminal to stay open; the web UI is opened after the terminal
-  reports readiness. BYOK and cloud-hosted setup remain available in the
-  main project wizard, not yet separate native launcher choices.
-- Quit the launcher without stopping the active Terminal session, or use
-  Control-C in the setup terminal to stop the web process and its managed model
-  runner. Stop local storage opens the existing confirmation-based stop command.
-  It does not delete Docker volumes or stored credentials.
+The source archive is checksummed and staged once to private
+`~/Library/Application Support/ZipBot/workspace`. It is never stored inside the
+read-only app bundle. The native supervisor accepts only fixed, structured
+prompts through its anonymous pipes, suppresses raw subprocess logs, keeps the
+private setup code out of logs, and holds an exclusive session lock. Its child
+web process is bound to loopback and it checks the actual local auth endpoint
+before exposing Open ZipBot. It stops owned child process groups, never an
+unrelated process. Quit waits for the supervised process to stop; local Docker
+volumes persist, and Stop local storage requires separate confirmation.
+
+For a new app version, stop the previous ZipBot session, then choose
+**Install compatible update**. The updater requires the exact same Prisma
+schema and migration bytes, an existing managed local store whose identity
+matches its private configuration, and no active session. It preserves the
+previous complete workspace, copies private settings and the local model
+cache (APFS clone on macOS), and swaps source directories with rollback on
+failure. The same Docker volume identity is retained. A schema-changing
+update is refused until a tested database backup/migration path exists.
+The previous workspace is retained and never silently deleted. If there is
+a previous backup but the active workspace is missing after interrupted
+setup, the launcher refuses to create an unrelated new database.
 
 ## Verification and release gates
 
-Portable Linux tests exercise the exact launch script on synthetic committed
-archive fixtures, including paths with spaces, first-run/reopen, persistent
-secret preservation, checksum failure, symlink/lock denial, version mismatch,
-stop-without-install and non-Mac build refusal. The native UI and real DMG
-cannot be built or tested on Linux. Before release, run the actual Mac build
-on supported Apple Silicon and Intel hardware (or narrow the supported
-architecture explicitly) and verify:
+Portable tests exercise real archive staging, checksum/lock/symlink denial,
+supervised process termination, fixed prompt/argument handling, actual loopback
+readiness, same-schema local store identity preservation and rollback on a
+failed directory swap. No live customer database, mail or paid API is used.
 
-1. DMG mounts cleanly, drag to Applications works, correct bundle icon/title;
-   source checksum, universal binary, Developer ID and notarization checks.
-2. First run with no prerequisites guides installation without a payment card;
-   no provider signup occurs without consent; actual hardware scan and explicit
-   model download complete. Confirm private setup code and first chat.
-3. Reopen restores the exact same workspace/history, quit and stop preserve
-   data, and no background process/port is left unintentionally.
-4. An interrupted setup resumes safely, corrupt bundle rejects, and a new
-   version preserves old data. Complete and test an authenticated upgrade
-   path before shipping updates.
-5. Install on a clean supported macOS machine and repeat real local inference,
-   provider authorization, approval and cross-owner isolation checks.
+Before public release verify on a clean supported Mac:
 
-No native compilation, signing, notarization or Mac runtime proof has been
-claimed as part of the Linux foundation.
+1. Actual DMG compile, mount, drag to Applications and native UI; universal
+   executable, official runtime versions, code signature and notarization.
+2. Download-to-first-reply with the actual prerequisites, private registration,
+   hardware scan/model download and real local inference. No mandatory card.
+   Verify the separately authorized real free-provider onboarding path.
+3. Reopen restores the same assistant/history, stop and quit close supervised
+   processes, and interrupted setup resumes safely.
+4. Upgrade against real PostgreSQL with existing conversation history and
+   model cache; prove preserved history. Design and test database backup and
+   migration before permitting any schema-changing update.
+5. Reduce remaining manual prerequisite setup and test on supported hardware.
+
+The Linux checks do not establish macOS binary execution, Gatekeeper acceptance,
+actual Mac chat or an upgraded live Mac database.
