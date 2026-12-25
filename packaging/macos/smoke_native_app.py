@@ -124,7 +124,21 @@ def free_smoke(resources,runtime):
             values=native.existing_values(workspace)
             assert query(runtime,values,f'SELECT count(*) FROM "Bot" WHERE id=\'{bot}\'')=="1"
             print("Actual ARM native free entry point, private account, assistant and official OpenRouter authorization redirect verified; no provider account contacted.",flush=True)
+            greeting=query(runtime,values,f'SELECT m.parts::text FROM "Message" m JOIN "Thread" t ON m."threadId"=t.id WHERE t."botId"=\'{bot}\' AND m.role=\'assistant\'')
+            assert "ZipBot" in greeting
         finally:session.stop()
+        for key in ("ZIPBOT_DB_PORT","ZIPBOT_REDIS_PORT"):native.verify_free(values[key])
+        (workspace/".zipbot-package-source").write_text("a"*40+"\n")
+        update=subprocess.run(["/bin/bash",str(resources/"Update.command"),"--desktop"],env={**os.environ,"HOME":str(home)},capture_output=True,text=True,timeout=180)
+        assert update.returncode==0,"Compatible upgrade failed"
+        assert native.existing_values(workspace)==values
+        resumed=Session(resources,home,"Free")
+        try:
+            resumed.wait_ready()
+            assert start_bot(client)==bot
+            assert query(runtime,values,f'SELECT m.parts::text FROM "Message" m JOIN "Thread" t ON m."threadId"=t.id WHERE t."botId"=\'{bot}\' AND m.role=\'assistant\'')==greeting
+            print("Actual ARM same-schema source upgrade retained signed-in assistant and persisted conversation greeting.",flush=True)
+        finally:resumed.stop()
         for key in ("ZIPBOT_DB_PORT","ZIPBOT_REDIS_PORT"):native.verify_free(values[key])
 
 def main():

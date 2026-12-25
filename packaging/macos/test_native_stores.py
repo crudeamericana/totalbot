@@ -41,6 +41,13 @@ class NativeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"identity is missing"):
             native.prepare(self.workspace)
 
+    def test_previously_initialized_missing_history_never_recreated(self):
+        root,values=native.prepare(self.workspace)
+        native.mark_initialized(root)
+        with self.assertRaisesRegex(ValueError,"storage is missing"):
+            native.prepare(self.workspace)
+        self.assertFalse((root/"pgdata").exists())
+
     def test_occupied_port_refused_without_touching_process(self):
         with socket.socket() as server:
             server.bind(("127.0.0.1",0));server.listen()

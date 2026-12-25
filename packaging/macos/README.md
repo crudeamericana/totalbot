@@ -1,6 +1,6 @@
 # ZipBot for macOS
 
-Native SwiftUI launcher for macOS 14+ and universal arm64/x86_64 packaging.
+Native SwiftUI launcher for macOS 14+; universal launcher binary with architecture-specific native runtime packages.
 Choose on-device or free cloud AI in the launcher, see setup prompts and progress,
 copy your private setup code, open the assistant only after the local server is
 ready, and stop it from the launcher. Terminal is not required for the standard
@@ -9,14 +9,17 @@ macOS executables (both architectures); their official SHA-256/SHA-512 pins and
 licenses are included. The build downloads these from official Node/npm sources
 and aborts on checksum mismatch.
 
-**Not yet fully self-contained:** Python 3 and Docker Compose must already be
-installed and running. For local-model mode, the launcher can download a private, pinned official Ollama runtime after explicit confirmation (186 MB), verify the archive, exact file manifest and code signature, and retain it separately from the workspace. It uses an existing Ollama if available and does not install a system service. The launcher
-links missing prerequisites and reuses the existing local wizard. It does not
-install system software, create accounts, start paid plans or accept service terms
-on the user's behalf. Local Docker stores are created with private random
-credentials, and the reviewed model is downloaded only after explicit consent.
-Free cloud AI uses the existing OpenRouter-first connection workflow. BYOK,
-custom storage and hosted control planes remain in the advanced project wizard.
+The current native package includes Python 3.13.18, Node 26.15.0,
+pnpm 12.29.0, private PostgreSQL 17.12 with pgvector 0.8.7, and Valkey 8.1.13.
+For local-model mode, the launcher downloads the pinned official Ollama
+runtime after consent, verifies the archive and exact file manifest, and
+retains it in a private folder. New installations require neither Terminal
+nor a separate Python/Docker installation. Existing Docker-based installations
+retain their original stores and require their existing Docker engine until a
+separately reviewed migration is available. Free cloud AI uses the existing
+OpenRouter-first connection workflow; external provider consent is still
+required. BYOK, custom storage and hosted control planes remain in the
+advanced project wizard.
 
 ## Build on a Mac
 
@@ -27,7 +30,8 @@ python3 -B packaging/macos/test_package.py
 python3 -B packaging/macos/test_desktop.py
 python3 -B packaging/macos/test_upgrade.py
 python3 -B packaging/macos/test_ollama_runtime.py
-packaging/macos/build.sh "$HOME/Desktop/ZipBot-dev.dmg"
+python3 -B packaging/macos/test_native_stores.py
+packaging/macos/build.sh "$HOME/Desktop/ZipBot-$(uname -m)-dev.dmg"
 ```
 
 The output must not exist. The archive comes from the exact Git commit; ignored
@@ -57,8 +61,8 @@ prompts through its anonymous pipes, suppresses raw subprocess logs, keeps the
 private setup code out of logs, and holds an exclusive session lock. Its child
 web process is bound to loopback and it checks the actual local auth endpoint
 before exposing Open ZipBot. It stops owned child process groups, never an
-unrelated process. Quit waits for the supervised process to stop; local Docker
-volumes persist, and Stop local storage requires separate confirmation.
+unrelated process. Quit waits for the supervised process to stop; private native database data persists outside the workspace. Existing Docker
+volumes are never deleted, and Stop local storage requires separate confirmation for legacy installations.
 
 For a new app version, stop the previous ZipBot session, then choose
 **Install compatible update**. The updater requires the exact same Prisma
@@ -115,3 +119,53 @@ through ZipBot's actual model adapter: real streamed reply plus synthetic tool
 round trip completed in 73.892 seconds on four Intel CPU cores. No account,
 paid inference or external action. Native managed-Docker first reply and
 upgrade with actual persisted conversation history are still release gates.
+
+## Native architecture-specific runtime (release candidate)
+
+New installations use the bundled standalone CPython 3.13.18, PostgreSQL
+17.12 with pgvector 0.8.7, and Valkey 8.1.13 (a Redis-protocol-compatible,
+BSD-licensed database). No Homebrew, Docker, administrator access, system
+service, or external storage account is used. The native source builds are
+pinned to official upstream archive hashes. The package retains upstream
+licenses: CPython and standalone build dependency notices, PostgreSQL/pgvector
+licenses, Valkey and bundled dependency notices, alongside Node and pnpm.
+Sources:
+[Python build standalone](https://github.com/astral-sh/python-build-standalone/tree/20261215),
+[PostgreSQL](https://www.postgresql.org/ftp/source/v17.12/),
+[pgvector](https://github.com/pgvector/pgvector/tree/v0.8.7),
+[Valkey](https://github.com/valkey-io/valkey/tree/8.1.13).
+
+The SwiftUI binary is universal, but each image contains native database
+binaries built for its build host. Produce an Apple Silicon
+(`ZipBot-arm64.dmg`) on an arm64 Mac and an Intel (`ZipBot-x64.dmg`) on an
+Intel Mac. A mismatch is refused rather than fetching or running a different
+architecture. Prior Docker-based installations continue using their existing
+volume identity; there is no automatic Docker-to-native database conversion.
+
+Private native store state lives in `~/Library/Application Support/ZipBot/native-store`
+outside the versioned application workspace. PostgreSQL and Valkey bind solely
+to loopback with independent random credentials; the native supervisor owns
+both child processes, checks authenticated readiness and pgvector version,
+and gracefully shuts both down on web stop or quit. A missing identity,
+occupied port, conflicting legacy configuration, changed queue configuration,
+or PostgreSQL major mismatch fails closed. No unrelated process is killed.
+
+Compatible updates retain the exact native storage identity and prior
+workspace/model cache. Schema-changing updates remain refused until a reviewed
+backup/restore/migration procedure is proven; the active database is untouched.
+The existing Vercel schedule/queue transport is retained for hosted installs.
+A local automatic durable scheduler is not asserted by the native-store proof:
+the local verification runs the actual tick/run dispatch seam, Valkey
+auth/locks/idempotency and PostgreSQL durable state using synthetic data.
+
+The branch-only standard macOS runners are development verification, not
+signed/notarized public distribution. No real customer data or paid service is
+used by these acceptance tests.
+
+Verified: the standard Apple Silicon [native runtime run](https://github.com/crudeamericana/totalbot/actions/runs/51699108599)
+compiled and reopened real authenticated stores, and [full package free-entry run](https://github.com/crudeamericana/totalbot/actions/runs/51700637539)
+built and mounted the signed development image, ran bundled dependencies,
+created the synthetic private account and assistant, and returned the official
+OpenRouter authorization URL. The provider was not contacted and no account
+or credentials were created externally. The actual Intel local first-reply
+and persisted conversation upgrade acceptance is separate.

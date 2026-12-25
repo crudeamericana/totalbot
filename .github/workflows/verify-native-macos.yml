@@ -36,4 +36,4 @@ jobs:
           test "$(pnpm --version)" = 12.29.0
           python3 -B packaging/macos/smoke_native_stores.py "$runtime/native"
           python3 -B packaging/macos/smoke_native_app.py "$app" --free-only
-          echo "Verified Apple Silicon native app and official free connection entry; no provider account or artifacts."
+          echo "Verified Apple Silicon native app, same-schema upgrade and official free connection entry; no provider account or artifacts."

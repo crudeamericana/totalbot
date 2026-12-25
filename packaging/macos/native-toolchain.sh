@@ -20,6 +20,7 @@ esac
 fetch "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-$pyarch-apple-darwin-install_only_stripped.tar.gz" "$tmp/python.tgz" "$pysha"
 tar -xzf "$tmp/python.tgz" -C "$dest"
 test -x "$dest/python/bin/python3"
+test -f "$dest/python/lib/python3.13/site-packages/pip/_vendor/certifi/cacert.pem"
 fetch https://codeload.github.com/astral-sh/python-build-standalone/tar.gz/refs/tags/20261215 "$tmp/python-source.tgz" 05b0f102c23732e11ebeab2a65e5e16c378cd786eaf59c4337772ec15f023fb0
 tar -xzf "$tmp/python-source.tgz" -C "$tmp"
 mkdir "$dest/python/BUILD-LICENSES"
