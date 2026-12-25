@@ -26,6 +26,13 @@ export PYTHONNOUSERSITE=1
 if [[ -n "$runtime_arch" && -d "$resources/runtime/$runtime_arch/native" ]]; then
   export ZIPBOT_NATIVE_RUNTIME="$resources/runtime/$runtime_arch/native"
   export PATH="$ZIPBOT_NATIVE_RUNTIME/python/bin:$resources/runtime/$runtime_arch/bin:$PATH"
+  ca="$ZIPBOT_NATIVE_RUNTIME/python/lib/python3.13/site-packages/pip/_vendor/certifi/cacert.pem"
+  if [[ -f "$ca" && ! -L "$ca" ]]; then
+    # The pinned standalone distribution includes its Mozilla trust bundle.
+    # Do not depend on a developer's environment or disable TLS verification.
+    export SSL_CERT_FILE="$ca"
+    unset SSL_CERT_DIR
+  fi
 elif [[ "$(uname -s)" == Darwin && "${1:-}" == "--desktop" ]]; then
   die "This ZipBot package does not contain the native runtime for your Mac. Download the matching build."
 fi

@@ -184,9 +184,11 @@ class Desktop:
                     raise ValueError("This existing installation uses Docker. Open its local engine and retry; your history is retained.")
             else:
                 native_runtime=native_stores.packaged_runtime()
+            local_model_root=None
             if action == "local":
-                if not (ROOT/wizard.local_models.CACHE).exists():
-                    hw=wizard.local_models.hardware(ROOT)
+                local_model_root=ROOT if legacy else native_stores.model_root(ROOT)
+                if not (local_model_root/wizard.local_models.CACHE).exists():
+                    hw=wizard.local_models.hardware(local_model_root)
                     if wizard.local_models.recommendation(wizard.local_models.catalog(),hw) is None:
                         raise ValueError("No reviewed local model fits the measured memory and storage. Free resources or choose free cloud AI instead; no model was downloaded.")
                 binary=ollama_runtime.ensure(ROOT,self.confirm,self.emit)
@@ -202,7 +204,7 @@ class Desktop:
                 runtime=wizard.local_runtime_env(urls,model)
                 self.emit("status",text="Starting your private local database and queue")
                 with native_stores.running(root,native_runtime,values):
-                    wizard.start_local_web(runtime)
+                    wizard.start_local_web(runtime,model_root=local_model_root)
         else:
             raise ValueError("Unknown desktop action")
 

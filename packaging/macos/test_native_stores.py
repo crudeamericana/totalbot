@@ -28,6 +28,14 @@ class NativeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"configuration changed"):
             native.valkey_config(root,values)
 
+    def test_new_native_model_cache_is_outside_source_workspace(self):
+        root=native.model_root(self.workspace)
+        self.assertEqual(root,self.workspace.parent/"model-runtime")
+        self.assertEqual(native.model_root(self.workspace),root)
+        (self.workspace/".zipbot-models").mkdir(mode=0o700)
+        with self.assertRaisesRegex(ValueError,"Two local model caches"):
+            native.model_root(self.workspace)
+
     def test_existing_env_without_identity_refused(self):
         (self.workspace/".env").write_text("private fixture")
         with self.assertRaisesRegex(ValueError,"no matching native store"):
@@ -40,6 +48,13 @@ class NativeTest(unittest.TestCase):
         (root/native.local_stack.FILE).unlink()
         with self.assertRaisesRegex(ValueError,"identity is missing"):
             native.prepare(self.workspace)
+
+    def test_previously_initialized_missing_history_never_recreated(self):
+        root,values=native.prepare(self.workspace)
+        native.mark_initialized(root)
+        with self.assertRaisesRegex(ValueError,"storage is missing"):
+            native.prepare(self.workspace)
+        self.assertFalse((root/"pgdata").exists())
 
     def test_occupied_port_refused_without_touching_process(self):
         with socket.socket() as server:

@@ -101,6 +101,32 @@ def queue_persistence(values):
 def chat(client,bot,thread,text):
     return call(client,"/api/chat",{"id":thread,"botId":bot,"message":{"id":secrets.token_hex(16),"role":"user","parts":[{"type":"text","text":text}]}},timeout=310)
 
+def require_closed(values):
+    ports=[values["ZIPBOT_DB_PORT"],values["ZIPBOT_REDIS_PORT"],3000,11435]
+    for port in ports:
+        deadline=time.monotonic()+20
+        while True:
+            try:
+                native.verify_free(port)
+                break
+            except ValueError:
+                if time.monotonic()>=deadline:raise RuntimeError(f"Fixture local port {port} still occupied after supervised stop.")
+                time.sleep(.25)
+
+def update_package(resources,home,workspace):
+    (workspace/".zipbot-package-source").write_text("a"*40+"\n")
+    result=subprocess.run(["/bin/bash",str(resources/"Update.command"),"--desktop"],env={**os.environ,"HOME":str(home)},capture_output=True,text=True,timeout=180)
+    if result.returncode:
+        messages=[]
+        for line in result.stdout.splitlines():
+            try:
+                event=json.loads(line)
+                if event.get("kind")=="error":messages.append(event.get("text",""))
+            except ValueError:pass
+        # Fixture only: the upgrade emits fixed safe errors, never private keys.
+        if result.stderr:messages.append(result.stderr[-1000:])
+        raise RuntimeError("Compatible update failed: "+"; ".join(messages))
+
 def free_smoke(resources,runtime):
     with tempfile.TemporaryDirectory(prefix="zipbot-native-free-") as tmp:
         home=Path(tmp)/"Home";home.mkdir(mode=0o700)
@@ -124,8 +150,20 @@ def free_smoke(resources,runtime):
             values=native.existing_values(workspace)
             assert query(runtime,values,f'SELECT count(*) FROM "Bot" WHERE id=\'{bot}\'')=="1"
             print("Actual ARM native free entry point, private account, assistant and official OpenRouter authorization redirect verified; no provider account contacted.",flush=True)
+            greeting=query(runtime,values,f'SELECT m.parts::text FROM "Message" m JOIN "Thread" t ON m."threadId"=t.id WHERE t."botId"=\'{bot}\' AND m.role=\'assistant\'')
+            assert "ZipBot" in greeting
         finally:session.stop()
-        for key in ("ZIPBOT_DB_PORT","ZIPBOT_REDIS_PORT"):native.verify_free(values[key])
+        require_closed(values)
+        update_package(resources,home,workspace)
+        assert native.existing_values(workspace)==values
+        resumed=Session(resources,home,"Free")
+        try:
+            resumed.wait_ready()
+            assert start_bot(client)==bot
+            assert query(runtime,values,f'SELECT m.parts::text FROM "Message" m JOIN "Thread" t ON m."threadId"=t.id WHERE t."botId"=\'{bot}\' AND m.role=\'assistant\'')==greeting
+            print("Actual ARM same-schema source upgrade retained signed-in assistant and persisted conversation greeting.",flush=True)
+        finally:resumed.stop()
+        require_closed(values)
 
 def main():
     if sys.platform!="darwin" or len(sys.argv) not in (2,3):
@@ -169,13 +207,14 @@ def main():
                         "PATH":str(runtime.parent/"bin")+":"+str(runtime/"python/bin")+":"+os.environ["PATH"]})
             subprocess.run(["pnpm","exec","vitest","run","src/server/clients/native-store.live.test.ts","--reporter=verbose"],cwd=workspace,env=env,check=True,timeout=330)
         finally:session.stop()
-        for key in ("ZIPBOT_DB_PORT","ZIPBOT_REDIS_PORT"):native.verify_free(values[key])
+        require_closed(values)
         # Simulate an earlier package marker on the same schema. Actual update
         # entry point stages the current reviewed source, keeps a full backup.
-        marker=workspace/".zipbot-package-source"
-        marker.write_text("a"*40+"\n")
-        update=subprocess.run(["/bin/bash",str(resources/"Update.command"),"--desktop"],env={**os.environ,"HOME":str(home)},capture_output=True,text=True,timeout=180)
-        assert update.returncode==0,"Compatible update failed"
+        model_cache=workspace.parent/"model-runtime/.zipbot-models"
+        assert model_cache.is_dir()
+        model_inode=model_cache.stat().st_ino
+        update_package(resources,home,workspace)
+        assert model_cache.stat().st_ino==model_inode
         assert native.existing_values(workspace)==values
         assert (workspace.parent/("previous-"+"a"*40)).is_dir()
         restarted=Session(resources,home)
@@ -189,7 +228,7 @@ def main():
             assert count=="1",count
             print("Actual Mac same-schema package upgrade retained signed-in owner, assistant and exact first reply.",flush=True)
         finally:restarted.stop()
-        for key in ("ZIPBOT_DB_PORT","ZIPBOT_REDIS_PORT"):native.verify_free(values[key])
+        require_closed(values)
         print("Native Mac app stopped; all private store ports closed.",flush=True)
 
 if __name__=="__main__":main()

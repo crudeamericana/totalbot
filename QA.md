@@ -286,3 +286,24 @@ fixture flag. Source updates preserve the native store identity; any
 schema-changing upgrade is refused until a verified backup/migration path
 exists. Local automatic durable routine scheduling is still distinct from
 the existing hosted Vercel queue; no claim of local automatic scheduling.
+
+
+[Standard Intel native full-app run](https://github.com/crudeamericana/totalbot/actions/runs/51699752563)
+successfully built and mounted its architecture-specific development DMG,
+launched its packaged local stores, downloaded and verified Ollama/Qwen3,
+and completed the actual app's private registration and Qwen first reply.
+The exact reply was persisted to PostgreSQL; another owner could not read
+the thread. A live integration test exercised Valkey authenticated locks,
+compare/release, expiry, the real local routine tick/run seam, duplicate
+dispatch denial, actual model inference and one durable PostgreSQL Run
+(19.381 seconds). That workflow failed at the next compatible package update;
+the first run did not capture the diagnostic. No successful chat-history
+upgrade is inferred from this partial run.
+
+The follow-up candidate keeps new native model caches outside the versioned
+workspace, checks initialized native storage before starting (missing store
+files are an error, not a fresh history), supplies the packaged CPython
+CA trust bundle, and records bounded update diagnostics in its synthetic
+smoke. The actual source-staging/upgrade launcher passed a portable fixture
+that retained the external store, model cache and previous source backup.
+Real macOS upgrade verification remains distinct from these portable checks.

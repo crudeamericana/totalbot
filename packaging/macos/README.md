@@ -68,9 +68,10 @@ For a new app version, stop the previous ZipBot session, then choose
 **Install compatible update**. The updater requires the exact same Prisma
 schema and migration bytes, an existing managed local store whose identity
 matches its private configuration, and no active session. It preserves the
-previous complete workspace, copies private settings and the local model
-cache (APFS clone on macOS), and swaps source directories with rollback on
-failure. The same Docker volume identity is retained. A schema-changing
+previous complete workspace, copies private settings, and swaps source
+directories with rollback on failure. New native model caches live outside
+the versioned workspace in `model-runtime`; older in-workspace caches are
+retained using an APFS clone on macOS. The same Docker volume identity is retained. A schema-changing
 update is refused until a tested database backup/migration path exists.
 The previous workspace is retained and never silently deleted. If there is
 a previous backup but the active workspace is missing after interrupted
@@ -148,10 +149,12 @@ to loopback with independent random credentials; the native supervisor owns
 both child processes, checks authenticated readiness and pgvector version,
 and gracefully shuts both down on web stop or quit. A missing identity,
 occupied port, conflicting legacy configuration, changed queue configuration,
-or PostgreSQL major mismatch fails closed. No unrelated process is killed.
+missing previously initialized database or queue files, or PostgreSQL major
+mismatch fails closed. No unrelated process is killed.
 
-Compatible updates retain the exact native storage identity and prior
-workspace/model cache. Schema-changing updates remain refused until a reviewed
+Compatible updates retain the exact native storage identity, external model
+cache and prior workspace. Existing development model caches are retained in
+their original location rather than silently moved. Schema-changing updates remain refused until a reviewed
 backup/restore/migration procedure is proven; the active database is untouched.
 The existing Vercel schedule/queue transport is retained for hosted installs.
 A local automatic durable scheduler is not asserted by the native-store proof:
