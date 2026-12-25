@@ -19,6 +19,7 @@ from tools import local_stack
 DATA="native-store"
 PG_VERSION="17"
 VECTOR_VERSION="0.8.7"
+INITIALIZED=".initialized"
 
 def data_root(workspace):
     return workspace.parent/DATA
@@ -35,6 +36,18 @@ def private_dir(path):
         raise ValueError("Native store directory must be private.")
     return path
 
+def model_root(workspace):
+    # New native models live beside, not inside, the versioned source.
+    # An earlier development install keeps its existing cache location.
+    legacy=workspace/".zipbot-models"
+    stable=workspace.parent/"model-runtime"
+    if legacy.exists() or legacy.is_symlink():
+        if stable.exists() or stable.is_symlink():
+            raise ValueError("Two local model caches exist; review the previous installation before changing either.")
+        private_dir(legacy)
+        return workspace
+    return private_dir(stable)
+
 def packaged_runtime():
     # Set only by the verified bundle launcher. No model-controlled paths.
     value=os.environ.get("ZIPBOT_NATIVE_RUNTIME")
@@ -47,6 +60,27 @@ def packaged_runtime():
             raise ValueError("Incomplete native runtime. Reinstall the matching ZipBot build.")
     return path
 
+def verify_initialized(root):
+    marker=root/INITIALIZED
+    if not (marker.exists() or marker.is_symlink()):return
+    if local_stack.private_read(marker)!="zipbot-native-store-v1\n":
+        raise ValueError("Native store marker is invalid; do not recreate storage.")
+    for path in (root/"pgdata",root/"valkey-data",root/"valkey-data/appendonlydir"):
+        if path.is_symlink() or not path.is_dir():
+            raise ValueError("Previously initialized native storage is missing. Restore its backup; no new history was created.")
+    for path in (root/"pgdata/PG_VERSION",root/"valkey-data/appendonlydir/appendonly.aof.manifest"):
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Previously initialized native store files are missing. Restore its backup; no new data was created.")
+
+def mark_initialized(root):
+    marker=root/INITIALIZED
+    if marker.exists():return
+    fd=os.open(marker,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    with os.fdopen(fd,"w") as f:
+        f.write("zipbot-native-store-v1\n")
+        f.flush()
+        os.fsync(f.fileno())
+
 def prepare(workspace):
     root=data_root(workspace)
     if not exists(workspace) and (workspace/".env").exists():
@@ -55,6 +89,7 @@ def prepare(workspace):
         if root.is_symlink() or not root.is_dir() or any(root.iterdir()) or (workspace/".env").exists():
             raise ValueError("Existing native store identity is missing; preserve the directory and recover its settings.")
     private_dir(root)
+    verify_initialized(root)
     values=local_stack.config(root)
     return root,values
 
@@ -63,6 +98,7 @@ def existing_values(workspace):
     if not exists(workspace) or not (root/local_stack.FILE).is_file():
         raise ValueError("Native store identity is missing.")
     private_dir(root)
+    verify_initialized(root)
     return local_stack.config(root)
 
 def clean_env():
@@ -159,6 +195,7 @@ def stop(proc, sig):
 
 @contextlib.contextmanager
 def running(root,runtime,values):
+    verify_initialized(root)
     verify_free(values["ZIPBOT_DB_PORT"])
     verify_free(values["ZIPBOT_REDIS_PORT"])
     pgdata=init_postgres(root,runtime,values)
@@ -188,6 +225,8 @@ def running(root,runtime,values):
             except OSError:pass
             time.sleep(.5)
         else:raise ValueError("Private Valkey did not become ready.")
+        mark_initialized(root)
+        verify_initialized(root)
         yield local_stack.urls(values)
     finally:
         try:stop(queue,signal.SIGTERM)

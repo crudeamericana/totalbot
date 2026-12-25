@@ -288,7 +288,7 @@ def local(model_override=None):
         raise ValueError("Choose docker or existing")
     start_local_web(runtime)
 
-def start_local_web(runtime):
+def start_local_web(runtime, model_root=None):
     def start_web():
         # The local app needs no cloud provisioning CLI; do not install its
         # transitive build tooling on a user's local machine.
@@ -301,7 +301,7 @@ def start_local_web(runtime):
         run(["pnpm", "dev", "--hostname", "127.0.0.1", "--port", "3000"], env=runtime)
     if runtime.get("ZIPBOT_MODEL_MODE")=="ollama_local":
         # The managed daemon lives only for the web session; never silently fall back.
-        with local_models.prepare(ROOT, ask, confirm) as model:
+        with local_models.prepare(model_root or ROOT, ask, confirm) as model:
             runtime["ZIPBOT_LOCAL_MODEL"]=model
             start_web()
     else:
